@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         .get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders
         .post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+        .put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers
         .header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers
@@ -353,5 +355,187 @@ class CalendarControllerTest {
                                 {"name":"Replacement","type":"PERSONAL"}
                                 """))
                 .andExpect(status().isCreated());
+    }
+
+    @Test
+    void getCalendarRequiresBearerAuthentication() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ownerAndMemberReadACalendarWithTheirRole() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        membershipRepository.saveAndFlush(new CalendarMembershipEntity(
+                calendar, "member-2", CalendarRole.VIEWER));
+
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(calendar.getId()))
+                .andExpect(jsonPath("$.name").value("Test calendar"))
+                .andExpect(jsonPath("$.type").value("GROUP"))
+                .andExpect(jsonPath("$.color").value("#123456"))
+                .andExpect(jsonPath("$.currentUserRole").value("OWNER"));
+
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("member-2"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.currentUserRole").value("VIEWER"));
+    }
+
+    @Test
+    void getCalendarDistinguishesMissingFromInaccessible() throws Exception {
+        CalendarEntity calendar = saveCalendar("owner-2", CalendarType.GROUP);
+
+        // Exists but the caller has no relationship to it.
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isForbidden());
+
+        // Does not exist at all.
+        mockMvc.perform(get(CALENDAR_PATH + "/" + UUID.randomUUID())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNotFound());
+
+        // Soft-deleted behaves like missing.
+        calendar.setDeletedAt(Instant.now());
+        calendarRepository.saveAndFlush(calendar);
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("owner-2"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void revokedMembershipNoLongerGrantsRead() throws Exception {
+        CalendarEntity calendar = saveCalendar("owner-2", CalendarType.GROUP);
+        CalendarMembershipEntity membership = new CalendarMembershipEntity(
+                calendar, USER_ID, CalendarRole.EDITOR);
+        membership.setDeletedAt(Instant.now());
+        membershipRepository.saveAndFlush(membership);
+
+        mockMvc.perform(get(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateCalendarRequiresBearerAuthentication() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Changed","color":"#AABBCC"}
+                                """))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ownerAndEditorCanUpdateButViewerAndStrangerCannot()
+            throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        membershipRepository.saveAndFlush(new CalendarMembershipEntity(
+                calendar, "editor-2", CalendarRole.EDITOR));
+        membershipRepository.saveAndFlush(new CalendarMembershipEntity(
+                calendar, "viewer-3", CalendarRole.VIEWER));
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"  Renamed  ","color":"#AABBCC"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Renamed"))
+                .andExpect(jsonPath("$.color").value("#AABBCC"))
+                .andExpect(jsonPath("$.currentUserRole").value("OWNER"));
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("editor-2")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Editor change","color":"#112233"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Editor change"))
+                .andExpect(jsonPath("$.currentUserRole").value("EDITOR"));
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("viewer-3")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Viewer change","color":"#445566"}
+                                """))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("stranger")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Stranger change","color":"#778899"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void updateRejectsInvalidFieldsAndMissingBody() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        String path = CALENDAR_PATH + "/" + calendar.getId();
+
+        String[] invalidBodies = {
+                // blank name
+                "{\"name\":\" \",\"color\":\"#AABBCC\"}",
+                // missing name
+                "{\"color\":\"#AABBCC\"}",
+                // missing color
+                "{\"name\":\"Changed\"}",
+                // malformed color
+                "{\"name\":\"Changed\",\"color\":\"blue\"}",
+        };
+        for (String body : invalidBodies) {
+            mockMvc.perform(put(path)
+                            .with(jwt().jwt(token -> token.subject(USER_ID)))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(put(path)
+                        .with(jwt().jwt(token -> token.subject(USER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isBadRequest());
+
+        // Nothing was persisted by the rejected updates.
+        mockMvc.perform(get(path)
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Test calendar"))
+                .andExpect(jsonPath("$.color").value("#123456"));
+    }
+
+    @Test
+    void updateTreatsDeletedOrUnknownCalendarAsNotFound() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        calendar.setDeletedAt(Instant.now());
+        calendarRepository.saveAndFlush(calendar);
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Changed","color":"#AABBCC"}
+                                """))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(put(CALENDAR_PATH + "/" + UUID.randomUUID())
+                        .with(jwt().jwt(token -> token.subject(USER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Changed","color":"#AABBCC"}
+                                """))
+                .andExpect(status().isNotFound());
     }
 }

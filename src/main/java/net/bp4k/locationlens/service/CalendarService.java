@@ -13,6 +13,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import net.bp4k.locationlens.dto.CalendarResponse;
 import net.bp4k.locationlens.dto.CreateCalendarRequest;
+import net.bp4k.locationlens.dto.UpdateCalendarRequest;
 import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
 import net.bp4k.locationlens.enums.CalendarRole;
@@ -61,6 +62,13 @@ public class CalendarService {
         return calendars;
     }
 
+    @Transactional(readOnly = true)
+    public CalendarResponse getCalendar(String userId, String calendarId) {
+        requireUserId(userId);
+        CalendarEntity calendar = findActiveCalendar(calendarId);
+        return toResponse(calendar, requireAccess(calendar, userId));
+    }
+
     @Transactional
     public CalendarResponse createCalendar(
             String userId, CreateCalendarRequest request) {
@@ -96,11 +104,30 @@ public class CalendarService {
     }
 
     @Transactional
+    public CalendarResponse updateCalendar(
+            String userId,
+            String calendarId,
+            UpdateCalendarRequest request) {
+        requireUserId(userId);
+        if (request == null) {
+            throw badRequest("Calendar update request is required");
+        }
+
+        CalendarEntity calendar = findActiveCalendar(calendarId);
+        CalendarRole role = requireAccess(calendar, userId);
+        if (role == CalendarRole.VIEWER) {
+            throw forbidden("Viewers cannot update calendars");
+        }
+
+        calendar.setName(validateName(request.name()));
+        calendar.setColor(validateColor(request.color()));
+        return toResponse(calendarRepository.save(calendar), role);
+    }
+
+    @Transactional
     public void deleteCalendar(String userId, String calendarId) {
         requireUserId(userId);
-        CalendarEntity calendar = calendarRepository
-                .findByIdAndDeletedAtIsNull(calendarId)
-                .orElseThrow(() -> notFound("Calendar not found"));
+        CalendarEntity calendar = findActiveCalendar(calendarId);
         if (!userId.equals(calendar.getOwnerId())) {
             throw forbidden("Only the calendar owner can delete it");
         }
@@ -109,6 +136,24 @@ public class CalendarService {
         // from reads that filter on deletedAt.
         calendar.setDeletedAt(Instant.now());
         calendarRepository.save(calendar);
+    }
+
+    private CalendarEntity findActiveCalendar(String calendarId) {
+        return calendarRepository.findByIdAndDeletedAtIsNull(calendarId)
+                .orElseThrow(() -> notFound("Calendar not found"));
+    }
+
+    private CalendarRole requireAccess(
+            CalendarEntity calendar, String userId) {
+        if (userId.equals(calendar.getOwnerId())) {
+            return CalendarRole.OWNER;
+        }
+        return membershipRepository
+                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
+                        calendar.getId(), userId)
+                .map(CalendarMembershipEntity::getRole)
+                .orElseThrow(() -> forbidden(
+                        "You do not have access to this calendar"));
     }
 
     private static CalendarResponse toResponse(
