@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.repository;
 
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -12,6 +13,8 @@ public interface CalendarRepository
 
     List<CalendarEntity> findAllByOwnerIdAndDeletedAtIsNullOrderByCreatedAtAsc(
             String ownerId);
+
+    Optional<CalendarEntity> findByIdAndDeletedAtIsNull(String id);
 
     boolean existsByOwnerIdAndTypeAndDeletedAtIsNull(
             String ownerId, CalendarType type);

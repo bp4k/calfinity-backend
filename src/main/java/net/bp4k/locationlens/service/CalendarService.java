@@ -1,5 +1,6 @@
 package net.bp4k.locationlens.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -94,6 +95,22 @@ public class CalendarService {
         return toResponse(calendar, CalendarRole.OWNER);
     }
 
+    @Transactional
+    public void deleteCalendar(String userId, String calendarId) {
+        requireUserId(userId);
+        CalendarEntity calendar = calendarRepository
+                .findByIdAndDeletedAtIsNull(calendarId)
+                .orElseThrow(() -> notFound("Calendar not found"));
+        if (!userId.equals(calendar.getOwnerId())) {
+            throw forbidden("Only the calendar owner can delete it");
+        }
+
+        // Soft delete: memberships are kept, but the calendar disappears
+        // from reads that filter on deletedAt.
+        calendar.setDeletedAt(Instant.now());
+        calendarRepository.save(calendar);
+    }
+
     private static CalendarResponse toResponse(
             CalendarEntity calendar, CalendarRole role) {
         return new CalendarResponse(
@@ -132,6 +149,14 @@ public class CalendarService {
 
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException forbidden(String message) {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+    }
+
+    private static ResponseStatusException notFound(String message) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, message);
     }
 
     private static ResponseStatusException conflict(String message) {

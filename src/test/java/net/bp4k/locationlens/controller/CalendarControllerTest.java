@@ -3,6 +3,8 @@ package net.bp4k.locationlens.controller;
 import static org.springframework.security.test.web.servlet.request
         .SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+        .delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders
         .get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders
         .post;
@@ -15,7 +17,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers
 
 import static org.hamcrest.Matchers.containsString;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import java.time.Instant;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -244,5 +250,108 @@ class CalendarControllerTest {
                                     + "\",\"type\":\"GROUP\"}"))
                     .andExpect(status().isCreated());
         }
+    }
+
+    @Test
+    void deleteCalendarRequiresBearerAuthentication() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId()))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void ownerSoftDeletesCalendarAndRepeatDeleteIsNotFound()
+            throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNoContent());
+
+        CalendarEntity deleted = calendarRepository
+                .findById(calendar.getId())
+                .orElseThrow();
+        assertNotNull(deleted.getDeletedAt());
+
+        mockMvc.perform(get(CALENDAR_PATH).with(jwt().jwt(
+                        token -> token.subject(USER_ID))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void onlyTheOwnerCanDeleteACalendar() throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        membershipRepository.saveAndFlush(new CalendarMembershipEntity(
+                calendar, "member-2", CalendarRole.EDITOR));
+
+        // An editor member cannot delete.
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("member-2"))))
+                .andExpect(status().isForbidden());
+
+        // A user with no relationship to the calendar cannot delete.
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject("stranger"))))
+                .andExpect(status().isForbidden());
+
+        assertTrue(calendarRepository
+                .findByIdAndDeletedAtIsNull(calendar.getId())
+                .isPresent());
+    }
+
+    @Test
+    void deletingAnUnknownCalendarIsNotFound() throws Exception {
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + UUID.randomUUID())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteRetainsMembershipsButHidesCalendarFromMembers()
+            throws Exception {
+        CalendarEntity calendar = saveCalendar(USER_ID, CalendarType.GROUP);
+        membershipRepository.saveAndFlush(new CalendarMembershipEntity(
+                calendar, "member-2", CalendarRole.EDITOR));
+
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + calendar.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNoContent());
+
+        assertTrue(membershipRepository
+                .findAllByUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                        "member-2")
+                .stream()
+                .anyMatch(membership -> membership.getCalendar().getId()
+                        .equals(calendar.getId())));
+
+        mockMvc.perform(get(CALENDAR_PATH).with(jwt().jwt(
+                        token -> token.subject("member-2"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void deletingAPersonalCalendarAllowsCreatingAReplacement()
+            throws Exception {
+        CalendarEntity personal = saveCalendar(
+                USER_ID, CalendarType.PERSONAL);
+
+        mockMvc.perform(delete(CALENDAR_PATH + "/" + personal.getId())
+                        .with(jwt().jwt(token -> token.subject(USER_ID))))
+                .andExpect(status().isNoContent());
+
+        mockMvc.perform(post(CALENDAR_PATH)
+                        .with(jwt().jwt(token -> token.subject(USER_ID)))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Replacement","type":"PERSONAL"}
+                                """))
+                .andExpect(status().isCreated());
     }
 }
