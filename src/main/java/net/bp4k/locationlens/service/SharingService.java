@@ -46,6 +46,8 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * {@code SharingServiceMcdcTest} covers D1 to D7 ({@code getMembers}).
  * {@code SharingInviteMcdcTest} and {@code SharingServiceRaceTest} cover
  * D8 to D17 ({@code inviteMember}, which also reuses D1 and D2).
+ * {@code SharingChangeRoleMcdcTest} covers D18 and D19
+ * ({@code changeMemberRole}, which also reuses D1, D2, D11 and D12).
  * <ul>
  *   <li>D1: {@code A || B}, where A = {@code userId == null} and
  *       B = {@code userId.isBlank()}</li>
@@ -71,6 +73,9 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *   <li>D16: X = that row is not removed ({@code deletedAt == null})</li>
  *   <li>D17: V = {@code saveAndFlush} throws
  *       {@code DataIntegrityViolationException} (concurrent duplicate)</li>
+ *   <li>D18: T = {@code calendar.getOwnerId().equals(memberId)} (the
+ *       role-change target is the owner)</li>
+ *   <li>D19: M = target's non-removed membership found</li>
  * </ul>
  */
 @Service
@@ -227,10 +232,12 @@ public class SharingService {
         // their role would leave the calendar without an owner. This check
         // runs before the lookup, so a stray membership row for the owner is
         // never touched.
+        // D18: T = target is the owner; 409 when T
         if (calendar.getOwnerId().equals(memberId)) {
             throw conflict("The calendar owner's role cannot be changed");
         }
 
+        // D19: M = non-removed membership found; 404 when not M.
         // Status-blind lookup: PENDING invitations can be changed too.
         // Removed rows are excluded, so a removed member gets 404.
         CalendarMembershipEntity membership = membershipRepository
