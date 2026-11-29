@@ -35,6 +35,11 @@ public interface CalendarMembershipRepository
             findByCalendar_IdAndUserIdAndStatusAndDeletedAtIsNull(
                     String calendarId, String userId, MembershipStatus status);
 
+    // Includes removed (soft-deleted) rows. Used by invite, which must reuse
+    // a removed row because of the unique (calendar_id, user_id) constraint.
+    Optional<CalendarMembershipEntity> findByCalendar_IdAndUserId(
+            String calendarId, String userId);
+
     // Includes PENDING rows; excludes removed (soft-deleted) ones.
     List<CalendarMembershipEntity>
             findAllByCalendar_IdAndDeletedAtIsNullOrderByCreatedAtAsc(

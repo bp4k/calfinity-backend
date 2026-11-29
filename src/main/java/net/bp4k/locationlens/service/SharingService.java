@@ -2,12 +2,16 @@ package net.bp4k.locationlens.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import net.bp4k.locationlens.dto.InviteMemberRequest;
 import net.bp4k.locationlens.dto.MembershipResponse;
 import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
@@ -31,8 +35,8 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * </ul>
  *
  * <h2>Planned operations</h2>
- * Only {@link #getMembers} exists so far. Invite, accept, change-role and
- * remove operations are expected to be added here. They should reuse
+ * {@link #getMembers} and {@link #inviteMember} exist so far. Accept,
+ * change-role and remove operations are expected to be added here. They should reuse
  * {@link #requireUserId}, {@link #findActiveCalendar} and the
  * {@code ResponseStatusException} helpers, so that the 401/404/403 order
  * stays the same across the sharing API.
@@ -55,14 +59,133 @@ import net.bp4k.locationlens.repository.CalendarRepository;
 @Service
 public class SharingService {
 
+    private static final int MAX_EMAIL_LENGTH = 254;
+    // Deliberately loose: one "@" with something on each side and no
+    // spaces. Whether the address is real is decided by the user lookup.
+    private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s]+");
+
     private final CalendarRepository calendarRepository;
     private final CalendarMembershipRepository membershipRepository;
+    private final UserDirectory userDirectory;
 
     public SharingService(
             CalendarRepository calendarRepository,
-            CalendarMembershipRepository membershipRepository) {
+            CalendarMembershipRepository membershipRepository,
+            UserDirectory userDirectory) {
         this.calendarRepository = calendarRepository;
         this.membershipRepository = membershipRepository;
+        this.userDirectory = userDirectory;
+    }
+
+    /**
+     * Invites a user, by email, to a calendar as a {@code PENDING} member.
+     *
+     * <p>Only the owner may invite. The email is trimmed and matched
+     * case-insensitively against users known to the {@link UserDirectory}
+     * (anyone who has made an authenticated API request). A previously
+     * removed member is re-invited by reusing their membership row: it is
+     * set back to {@code PENDING} with the new role. Its original
+     * {@code createdAt} (shown as {@code joinedAt}) is kept.
+     *
+     * <p>Checks run in this order:
+     * <ol>
+     *   <li>401 when {@code ownerId} is null or blank</li>
+     *   <li>400 when the request is missing; the email is missing, blank,
+     *       malformed or longer than 254 characters; or the role is missing
+     *       or {@code OWNER}</li>
+     *   <li>404 when the calendar is missing or soft-deleted</li>
+     *   <li>403 when the caller is not the owner</li>
+     *   <li>404 when no known user has the email</li>
+     *   <li>400 when the email belongs to the owner (self-invite)</li>
+     *   <li>409 when the user already has a {@code PENDING} or
+     *       {@code ACTIVE} membership, including a concurrent duplicate
+     *       caught by the database</li>
+     * </ol>
+     *
+     * @param ownerId    the authenticated caller's subject
+     * @param calendarId the calendar to share
+     * @param request    the invitee's email and role
+     * @return the new membership, with status {@code PENDING}
+     * @throws ResponseStatusException with the statuses listed above
+     */
+    @Transactional
+    public MembershipResponse inviteMember(
+            String ownerId, String calendarId, InviteMemberRequest request) {
+        requireUserId(ownerId);
+        if (request == null) {
+            throw badRequest("Invite request is required");
+        }
+        String email = validateEmail(request.email());
+        CalendarRole role = requireInvitableRole(request.role());
+
+        CalendarEntity calendar = findActiveCalendar(calendarId);
+        requireOwner(calendar, ownerId);
+
+        // Resolved only after the owner check, so non-owners cannot use
+        // this endpoint to probe which emails are registered.
+        String inviteeId = userDirectory.findUserIdByEmail(email)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "No user has that email"));
+        // Compared by ID, so letter case in the email does not matter.
+        if (inviteeId.equals(calendar.getOwnerId())) {
+            throw badRequest("You cannot invite yourself");
+        }
+
+        // Includes removed rows: the unique (calendar_id, user_id)
+        // constraint means a removed member's row must be reused.
+        Optional<CalendarMembershipEntity> existing = membershipRepository
+                .findByCalendar_IdAndUserId(calendar.getId(), inviteeId);
+        CalendarMembershipEntity membership;
+        if (existing.isPresent()) {
+            membership = existing.get();
+            if (membership.getDeletedAt() == null) {
+                throw conflict("User is already a member or has been invited");
+            }
+            // Re-invite a removed member. createdAt (joinedAt) is kept.
+            membership.setDeletedAt(null);
+            membership.setRole(role);
+            membership.setStatus(MembershipStatus.PENDING);
+        } else {
+            membership = new CalendarMembershipEntity(
+                    calendar, inviteeId, role, MembershipStatus.PENDING);
+        }
+
+        try {
+            // saveAndFlush so a concurrent duplicate caught only by the
+            // unique constraint still surfaces as 409 here.
+            membership = membershipRepository.saveAndFlush(membership);
+        } catch (DataIntegrityViolationException exception) {
+            throw conflict("User is already a member or has been invited");
+        }
+        return toResponse(membership);
+    }
+
+    /** 400 unless the email is present, at most 254 characters and has the shape a@b. */
+    private static String validateEmail(String email) {
+        if (email == null || email.isBlank()) {
+            throw badRequest("Email is required");
+        }
+        String trimmed = email.strip();
+        if (trimmed.length() > MAX_EMAIL_LENGTH
+                || !EMAIL.matcher(trimmed).matches()) {
+            throw badRequest("Email must be a valid address");
+        }
+        return trimmed;
+    }
+
+    /** 400 unless the role is EDITOR or VIEWER. */
+    private static CalendarRole requireInvitableRole(CalendarRole role) {
+        if (role == null || role == CalendarRole.OWNER) {
+            throw badRequest("Role must be EDITOR or VIEWER");
+        }
+        return role;
+    }
+
+    /** 403 unless the caller owns the calendar. */
+    private static void requireOwner(CalendarEntity calendar, String userId) {
+        if (!userId.equals(calendar.getOwnerId())) {
+            throw forbidden("Only the calendar owner can invite members");
+        }
     }
 
     /**
@@ -165,5 +288,13 @@ public class SharingService {
 
     private static ResponseStatusException forbidden(String message) {
         return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
+    }
+
+    private static ResponseStatusException badRequest(String message) {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
+    }
+
+    private static ResponseStatusException conflict(String message) {
+        return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 }

@@ -2,13 +2,18 @@ package net.bp4k.locationlens.controller;
 
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import net.bp4k.locationlens.dto.InviteMemberRequest;
 import net.bp4k.locationlens.dto.MembershipResponse;
 import net.bp4k.locationlens.service.SharingService;
 
@@ -26,8 +31,6 @@ import net.bp4k.locationlens.service.SharingService;
  *
  * <p>Planned endpoints (not implemented yet), which should be added here:
  * <ul>
- *   <li>{@code POST /members}: invite a user (creates a {@code PENDING}
- *       membership)</li>
  *   <li>accepting an invitation ({@code PENDING} becomes {@code ACTIVE})</li>
  *   <li>{@code PUT /members/{userId}}: change a member's role</li>
  *   <li>{@code DELETE /members/{userId}}: remove a member (soft delete)</li>
@@ -59,5 +62,29 @@ public class SharingController {
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String calendarId) {
         return sharingService.getMembers(jwt.getSubject(), calendarId);
+    }
+
+    /**
+     * {@code POST /api/v1/calendars/{calendarId}/members}: invites a user by
+     * email. Only the owner may invite. See {@link SharingService#inviteMember}
+     * for the rules.
+     *
+     * <p>No {@code Location} header is sent yet, because there is no
+     * {@code GET /members/{userId}} endpoint to point to.
+     *
+     * @return 201 with the {@code PENDING} membership; 400 for an invalid
+     *         body (including an unknown role name or a self-invite); 401
+     *         without a valid token; 403 unless the caller is the owner;
+     *         404 for a missing calendar or unknown email; 409 when the user
+     *         is already a pending or active member
+     */
+    @PostMapping("/members")
+    public ResponseEntity<MembershipResponse> inviteMember(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String calendarId,
+            @RequestBody InviteMemberRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(
+                sharingService.inviteMember(
+                        jwt.getSubject(), calendarId, request));
     }
 }

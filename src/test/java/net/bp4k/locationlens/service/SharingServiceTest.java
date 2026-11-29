@@ -17,8 +17,6 @@ import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
 import net.bp4k.locationlens.enums.CalendarRole;
 import net.bp4k.locationlens.enums.MembershipStatus;
-import net.bp4k.locationlens.repository.CalendarMembershipRepository;
-import net.bp4k.locationlens.repository.CalendarRepository;
 import net.bp4k.locationlens.support.SharingFixtures;
 
 /**
@@ -37,16 +35,10 @@ class SharingServiceTest {
     private SharingService sharingService;
 
     @Autowired
-    private CalendarRepository calendarRepository;
-
-    @Autowired
-    private CalendarMembershipRepository membershipRepository;
-
     private SharingFixtures fixtures;
 
     @BeforeEach
     void setUp() {
-        fixtures = new SharingFixtures(calendarRepository, membershipRepository);
         fixtures.clear();
     }
 

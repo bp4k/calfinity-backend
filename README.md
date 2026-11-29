@@ -5,8 +5,12 @@
 `GET /api/users/me` requires a Keycloak bearer access token and returns
 `{"id":"<Keycloak subject>","email":"user@example.com","displayName":"User Name"}`.
 The subject is the same user ID used by calendar ownership and membership APIs.
-The profile is available on the first valid request without provisioning a database
-record. Missing optional email claims produce `null`. Display names use `name`,
+The profile is available on the first valid request; no sign-up step is needed.
+Every authenticated `/api/v1/**` or `/api/users/me` request also records the
+caller's subject and lowercased email in the `users` table
+(`UserProvisioningFilter`, migration `V3__create_users_table.sql`), which is
+what makes them invitable by email. If another account already holds that
+email, the most recent login keeps it. Missing optional email claims produce `null`. Display names use `name`,
 then the available given/family names, then `preferred_username`, then the subject.
 Missing or invalid tokens receive HTTP 401. `/api/v1/me` retains its existing
 `first_name`, `last_name`, and `email` response for existing clients.
@@ -60,8 +64,8 @@ shared with the caller at their membership role. Soft-deleted calendars and
 revoked (soft-deleted) memberships are excluded. Shared access is read from
 active `calendar_memberships` records (status `ACTIVE`; a `PENDING`
 invitation grants no access until accepted, so the invitee neither sees the
-calendar in the list nor can read or update it); this API does not yet include an
-endpoint to create or manage those memberships. Duplicate calendar/user
+calendar in the list nor can read or update it). Invitations are created
+through the Sharing API below. Duplicate calendar/user
 membership rows are prevented by a database constraint.
 
 Deletion is a soft delete: the calendar's `deleted_at` timestamp is set, so
@@ -93,6 +97,31 @@ an invitation not yet accepted (`calendar_memberships.status`, modelled in
 Errors: 401 for a missing or invalid token, 404 when the calendar is missing or
 deleted, 403 when the caller is a `VIEWER`, a pending invitee, a removed
 member, or not a member at all.
+
+### Inviting a member
+
+`POST /api/v1/calendars/{calendarId}/members` with
+`{"email":"bob@example.com","role":"EDITOR"}` (`role` is `EDITOR` or
+`VIEWER`) invites a user. Only the calendar owner may invite. It returns
+**201** with the new membership (`status` `PENDING`). No `Location` header is
+sent yet, because there is no single-member endpoint. The email is trimmed
+and matched case-insensitively against the `users` table. Only people who
+have made at least one authenticated API request can be invited; anyone else
+is an unknown email. A previously removed member is re-invited by reusing
+their membership row: it is set back to `PENDING` with the new role, and the
+original `joinedAt` is kept.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 400 | body missing or malformed; email missing, blank, not of the form `a@b`, or over 254 characters; role missing, unknown, or `OWNER` |
+| 404 | calendar missing or deleted |
+| 403 | caller is not the owner (also hides whether an email is registered) |
+| 404 | no known user has that email |
+| 400 | the email is the owner's own (self-invite) |
+| 409 | the user is already a pending or active member |
 
 ## Calendar persistence
 

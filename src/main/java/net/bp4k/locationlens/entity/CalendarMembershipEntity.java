@@ -99,8 +99,21 @@ public class CalendarMembershipEntity {
         return role;
     }
 
+    /** Changes the role, for example when re-inviting a removed member. */
+    public void setRole(CalendarRole role) {
+        if (role == CalendarRole.OWNER) {
+            throw new IllegalArgumentException(
+                    "Calendar owners are represented by the calendar record");
+        }
+        this.role = role;
+    }
+
     public MembershipStatus getStatus() {
         return status;
+    }
+
+    public void setStatus(MembershipStatus status) {
+        this.status = status;
     }
 
     public Instant getCreatedAt() {

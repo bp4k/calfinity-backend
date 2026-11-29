@@ -18,8 +18,6 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.test.web.servlet.MockMvc;
 
 import net.bp4k.locationlens.entity.CalendarEntity;
-import net.bp4k.locationlens.repository.CalendarMembershipRepository;
-import net.bp4k.locationlens.repository.CalendarRepository;
 import net.bp4k.locationlens.support.SharingFixtures;
 
 /** HTTP contract of {@code GET /api/v1/calendars/{id}/members}. */
@@ -33,16 +31,10 @@ class SharingControllerTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private CalendarRepository calendarRepository;
-
-    @Autowired
-    private CalendarMembershipRepository membershipRepository;
-
     private SharingFixtures fixtures;
 
     @BeforeEach
     void setUp() {
-        fixtures = new SharingFixtures(calendarRepository, membershipRepository);
         fixtures.clear();
     }
 

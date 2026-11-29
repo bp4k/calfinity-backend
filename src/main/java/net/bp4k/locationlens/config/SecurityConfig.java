@@ -20,7 +20,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import static org.springframework.security.config.Customizer.withDefaults;
 
+import org.springframework.security.oauth2.server.resource.web.authentication
+    .BearerTokenAuthenticationFilter;
+
 import net.bp4k.locationlens.security.IdpTokenRelaySuccessHandler;
+import net.bp4k.locationlens.security.UserProvisioningFilter;
+import net.bp4k.locationlens.service.UserDirectory;
 
 /**
  * Wires up two independent {@link SecurityFilterChain}s so that a
@@ -70,7 +75,8 @@ public class SecurityConfig {
      */
     @Bean
     @Order(1)
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper)
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper,
+            UserDirectory userDirectory)
             throws Exception {
         AuthenticationEntryPoint entryPoint = (request, response, exception) -> {
             new BearerTokenAuthenticationEntryPoint().commence(request, response, exception);
@@ -98,6 +104,10 @@ public class SecurityConfig {
             .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint))
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults())
                     .authenticationEntryPoint(entryPoint))
+            // Records each authenticated caller so they can be invited by
+            // email. It runs after the token has been verified.
+            .addFilterAfter(new UserProvisioningFilter(userDirectory),
+                    BearerTokenAuthenticationFilter.class)
             .build();
     }
 
