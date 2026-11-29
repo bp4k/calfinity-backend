@@ -85,7 +85,8 @@
 			</plugin>
 			<!-- Coverage report at target/site/jacoco/index.html. The check
 			     enforces 100% line and branch coverage for the sharing classes
-			     only; the rest of the code base is not held to that bar. -->
+			     and user provisioning only; the rest of the code base is not
+			     held to that bar. -->
 			<plugin>
 				<groupId>org.jacoco</groupId>
 				<artifactId>jacoco-maven-plugin</artifactId>
@@ -117,6 +118,8 @@
 									<includes>
 										<include>net.bp4k.locationlens.service.SharingService</include>
 										<include>net.bp4k.locationlens.controller.SharingController</include>
+										<include>net.bp4k.locationlens.service.DatabaseUserDirectory</include>
+										<include>net.bp4k.locationlens.security.UserProvisioningFilter</include>
 									</includes>
 									<limits>
 										<limit>

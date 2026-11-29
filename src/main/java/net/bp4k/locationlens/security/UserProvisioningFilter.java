@@ -28,6 +28,15 @@ import net.bp4k.locationlens.service.UserDirectory;
  * <p>Deliberately <b>not</b> a {@code @Component}: Spring Boot registers every
  * {@code Filter} bean as a servlet filter for all URLs, which would run it
  * outside the security chain as well.
+ *
+ * <p>Decisions (MC/DC labels, covered by {@code UserProvisioningFilterTest}):
+ * <ul>
+ *   <li>F1: J = authentication is a {@code JwtAuthenticationToken}</li>
+ *   <li>F2: {@code A || B}, where A = {@code subject == null} and
+ *       B = {@code subject.isBlank()}</li>
+ *   <li>F3: V = {@code recordUser} throws
+ *       {@code DataIntegrityViolationException}</li>
+ * </ul>
  */
 public class UserProvisioningFilter extends OncePerRequestFilter {
 
@@ -44,6 +53,7 @@ public class UserProvisioningFilter extends OncePerRequestFilter {
             FilterChain filterChain) throws ServletException, IOException {
         Authentication authentication =
                 SecurityContextHolder.getContext().getAuthentication();
+        // F1: J = JWT authentication; record the user only when J
         if (authentication instanceof JwtAuthenticationToken token) {
             record(token.getToken());
         }
@@ -52,9 +62,12 @@ public class UserProvisioningFilter extends OncePerRequestFilter {
 
     private void record(Jwt jwt) {
         String subject = jwt.getSubject();
+        // F2: A = subject == null, B = subject.isBlank(); skip when A || B
         if (subject == null || subject.isBlank()) {
             return; // The endpoint itself rejects a subject-less token.
         }
+        // F3: V = recordUser throws DataIntegrityViolationException;
+        // swallowed when V
         try {
             userDirectory.recordUser(subject, jwt.getClaimAsString("email"));
         } catch (DataIntegrityViolationException exception) {

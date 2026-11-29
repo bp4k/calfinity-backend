@@ -43,7 +43,9 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *
  * <h2>Decisions (MC/DC labels)</h2>
  * Each decision below is marked in the code with a {@code // Dn} comment.
- * {@code SharingServiceMcdcTest} covers each one with MC/DC.
+ * {@code SharingServiceMcdcTest} covers D1 to D7 ({@code getMembers}).
+ * {@code SharingInviteMcdcTest} and {@code SharingServiceRaceTest} cover
+ * D8 to D17 ({@code inviteMember}, which also reuses D1 and D2).
  * <ul>
  *   <li>D1: {@code A || B}, where A = {@code userId == null} and
  *       B = {@code userId.isBlank()}</li>
@@ -54,6 +56,21 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *       E = {@code role != EDITOR}</li>
  *   <li>D6: L = another membership row remains in the loop</li>
  *   <li>D7: S = the membership row belongs to the owner</li>
+ *   <li>D8: Q = {@code request == null}</li>
+ *   <li>D9: {@code A || B}, where A = {@code email == null} and
+ *       B = {@code email.isBlank()}</li>
+ *   <li>D10: {@code L || R}, where L = {@code length > 254} and
+ *       R = {@code !EMAIL.matches}</li>
+ *   <li>D11: {@code N || O}, where N = {@code role == null} and
+ *       O = {@code role == OWNER}</li>
+ *   <li>D12: W = {@code !userId.equals(ownerId)} (caller is not the
+ *       owner)</li>
+ *   <li>D13: U = invitee's email is known</li>
+ *   <li>D14: S = invitee is the owner (self-invite)</li>
+ *   <li>D15: E = a membership row exists (removed rows included)</li>
+ *   <li>D16: X = that row is not removed ({@code deletedAt == null})</li>
+ *   <li>D17: V = {@code saveAndFlush} throws
+ *       {@code DataIntegrityViolationException} (concurrent duplicate)</li>
  * </ul>
  */
 @Service
@@ -111,21 +128,24 @@ public class SharingService {
     @Transactional
     public MembershipResponse inviteMember(
             String ownerId, String calendarId, InviteMemberRequest request) {
-        requireUserId(ownerId);
+        requireUserId(ownerId); // D1
+        // D8: Q = request == null; 400 when Q
         if (request == null) {
             throw badRequest("Invite request is required");
         }
         String email = validateEmail(request.email());
         CalendarRole role = requireInvitableRole(request.role());
 
-        CalendarEntity calendar = findActiveCalendar(calendarId);
-        requireOwner(calendar, ownerId);
+        CalendarEntity calendar = findActiveCalendar(calendarId); // D2
+        requireOwner(calendar, ownerId); // D12
 
+        // D13: U = email is known; 404 when not U.
         // Resolved only after the owner check, so non-owners cannot use
         // this endpoint to probe which emails are registered.
         String inviteeId = userDirectory.findUserIdByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "No user has that email"));
+        // D14: S = invitee is the owner; 400 when S.
         // Compared by ID, so letter case in the email does not matter.
         if (inviteeId.equals(calendar.getOwnerId())) {
             throw badRequest("You cannot invite yourself");
@@ -136,8 +156,10 @@ public class SharingService {
         Optional<CalendarMembershipEntity> existing = membershipRepository
                 .findByCalendar_IdAndUserId(calendar.getId(), inviteeId);
         CalendarMembershipEntity membership;
+        // D15: E = a membership row exists (removed rows included)
         if (existing.isPresent()) {
             membership = existing.get();
+            // D16: X = row is not removed; 409 when X, else reuse the row
             if (membership.getDeletedAt() == null) {
                 throw conflict("User is already a member or has been invited");
             }
@@ -150,6 +172,8 @@ public class SharingService {
                     calendar, inviteeId, role, MembershipStatus.PENDING);
         }
 
+        // D17: V = saveAndFlush throws DataIntegrityViolationException; 409
+        // when V.
         try {
             // saveAndFlush so a concurrent duplicate caught only by the
             // unique constraint still surfaces as 409 here.
@@ -162,10 +186,12 @@ public class SharingService {
 
     /** 400 unless the email is present, at most 254 characters and has the shape a@b. */
     private static String validateEmail(String email) {
+        // D9: A = email == null, B = email.isBlank(); 400 when A || B
         if (email == null || email.isBlank()) {
             throw badRequest("Email is required");
         }
         String trimmed = email.strip();
+        // D10: L = length > 254, R = !EMAIL.matches; 400 when L || R
         if (trimmed.length() > MAX_EMAIL_LENGTH
                 || !EMAIL.matcher(trimmed).matches()) {
             throw badRequest("Email must be a valid address");
@@ -175,6 +201,7 @@ public class SharingService {
 
     /** 400 unless the role is EDITOR or VIEWER. */
     private static CalendarRole requireInvitableRole(CalendarRole role) {
+        // D11: N = role == null, O = role == OWNER; 400 when N || O
         if (role == null || role == CalendarRole.OWNER) {
             throw badRequest("Role must be EDITOR or VIEWER");
         }
@@ -183,6 +210,7 @@ public class SharingService {
 
     /** 403 unless the caller owns the calendar. */
     private static void requireOwner(CalendarEntity calendar, String userId) {
+        // D12: W = caller is not the owner; 403 when W
         if (!userId.equals(calendar.getOwnerId())) {
             throw forbidden("Only the calendar owner can invite members");
         }
