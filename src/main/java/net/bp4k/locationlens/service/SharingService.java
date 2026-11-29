@@ -50,6 +50,8 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * D8 to D17 ({@code inviteMember}, which also reuses D1 and D2).
  * {@code SharingChangeRoleMcdcTest} covers D18 and D19
  * ({@code changeMemberRole}, which also reuses D1, D2, D11 and D12).
+ * {@code SharingRemoveMcdcTest} covers D20 to D22 ({@code removeMember},
+ * which also reuses D1 and D2).
  * <ul>
  *   <li>D1: {@code A || B}, where A = {@code userId == null} and
  *       B = {@code userId.isBlank()}</li>
@@ -78,6 +80,10 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *   <li>D18: T = {@code calendar.getOwnerId().equals(memberId)} (the
  *       role-change target is the owner)</li>
  *   <li>D19: M = target's non-removed membership found</li>
+ *   <li>D20: {@code NO && NS}, where NO = caller is not the owner and
+ *       NS = caller is not the member being removed (403 when true)</li>
+ *   <li>D21: T = the member being removed is the owner (409)</li>
+ *   <li>D22: M = their non-removed membership found (404 when not)</li>
  * </ul>
  */
 @Service
@@ -288,8 +294,9 @@ public class SharingService {
             String callerId, String calendarId, String memberId) {
         requireUserId(callerId); // D1
         CalendarEntity calendar = findActiveCalendar(calendarId); // D2
-        requireOwnerOrSelf(calendar, callerId, memberId);
+        requireOwnerOrSelf(calendar, callerId, memberId); // D20
 
+        // D21: T = target is the owner; 409 when T.
         // The owner has no membership row and is the only owner. Removing
         // them would leave the calendar ownerless. This check runs before the
         // lookup, so a stray membership row for the owner is never touched.
@@ -297,6 +304,7 @@ public class SharingService {
             throw conflict("The calendar owner cannot be removed");
         }
 
+        // D22: M = non-removed membership found; 404 when not M.
         // Status-blind lookup: PENDING invitations can be revoked or
         // declined too. Already removed rows are excluded, so removing twice
         // gets 404.
@@ -316,6 +324,8 @@ public class SharingService {
      */
     private static void requireOwnerOrSelf(
             CalendarEntity calendar, String callerId, String memberId) {
+        // D20: NO = caller is not the owner, NS = caller is not the member
+        // being removed; 403 when NO && NS
         if (!callerId.equals(calendar.getOwnerId())
                 && !callerId.equals(memberId)) {
             throw forbidden(
