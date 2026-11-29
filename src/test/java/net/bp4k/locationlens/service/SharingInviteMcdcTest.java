@@ -45,7 +45,7 @@ import net.bp4k.locationlens.support.SharingFixtures;
  * N7   | D10       | 254 chars: L=F R=F | passes (then 404) | boundary
  * N8   | D11       | N=T O=-            | 400               | N (N8/N4)
  * N9   | D11       | N=F O=T            | 400               | O (N9/N4)
- * N10  | D12       | W=T                | 403               | W (N10/N4)
+ * N10  | PD6 (D12) | not owner          | 403               | owner check (N10/N4)
  * N11  | D13       | U=F                | 404               | U (N11/N4)
  * N12  | D14       | S=T                | 400               | S (N12/N4)
  * N13  | D15,D16   | E=T X=T            | 409               | E (N13/N4), X (N13/N14)
@@ -158,7 +158,12 @@ class SharingInviteMcdcTest {
         assertStatus(400, () -> invite(OWNER, BOB_EMAIL, CalendarRole.OWNER));
     }
 
-    /** N10. D12: W=T (caller is not the owner), so 403. Pair for W: N4. */
+    /**
+     * N10. The owner-only check (originally D12) is now
+     * {@code CalendarPermissionService.requireRole(OWNER)}: a stranger has no
+     * role (PD5: M=F), so 403. Pair: N4. PD4 to PD6 are covered directly by
+     * {@code CalendarPermissionMcdcTest}.
+     */
     @Test
     void n10_d12_notOwner() {
         assertStatus(403, () -> invite("stranger", BOB_EMAIL, CalendarRole.VIEWER));

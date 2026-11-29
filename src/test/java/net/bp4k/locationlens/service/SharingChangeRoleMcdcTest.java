@@ -21,8 +21,10 @@ import net.bp4k.locationlens.support.SharingFixtures;
  * White-box MC/DC tests for {@link SharingService#changeMemberRole}.
  *
  * <p>D18 and D19 are new in this method. D1 ({@code requireUserId}), D11
- * ({@code requireInvitableRole}), D2 ({@code findActiveCalendar}) and D12
- * ({@code requireOwner}) are shared helpers already covered elsewhere. K2 to
+ * ({@code requireInvitableRole}), D2 ({@code findActiveCalendar}) and the
+ * owner-only check (originally D12, now
+ * {@code CalendarPermissionService.requireRole(OWNER)}, PD4 to PD6) are
+ * shared and already covered elsewhere. K2 to
  * K7 cover them again from this method, to show that each guard is
  * actually called here. Labels match the {@code // Dn} comments in
  * {@code SharingService}.
@@ -40,7 +42,7 @@ import net.bp4k.locationlens.support.SharingFixtures;
  * K4   | D11      | N=T O=-                         | 400            | N (K4/K1)
  * K5   | D11      | N=F O=T                         | 400            | O (K5/K1)
  * K6   | D2       | P=F                             | 404            | P (K6/K1)
- * K7   | D12      | W=T                             | 403            | W (K7/K1)
+ * K7   | PD6(D12) | not owner                       | 403            | owner check (K7/K1)
  * K8   | D18      | T=T                             | 409            | T (K8/K1)
  * K9   | D19      | M=F (never a member)            | 404            | M (K9/K1)
  * K10  | D19      | M=F (row exists but is removed) | 404            | removed-row filter
@@ -122,7 +124,10 @@ class SharingChangeRoleMcdcTest {
                 OWNER, "missing", BOB, CalendarRole.EDITOR));
     }
 
-    /** K7. D12: W=T (caller is not the owner), so 403. Pair for W: K1. */
+    /**
+     * K7. The owner-only check (originally D12, now requireRole(OWNER)): a
+     * stranger has no role (PD5: M=F), so 403. Pair: K1.
+     */
     @Test
     void k7_d12_notOwner() {
         assertStatus(403, () -> change("stranger", BOB, CalendarRole.EDITOR));

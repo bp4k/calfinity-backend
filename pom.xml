@@ -120,6 +120,8 @@
 										<include>net.bp4k.locationlens.controller.SharingController</include>
 										<include>net.bp4k.locationlens.service.DatabaseUserDirectory</include>
 										<include>net.bp4k.locationlens.security.UserProvisioningFilter</include>
+										<include>net.bp4k.locationlens.service.CalendarPermissionService</include>
+										<include>net.bp4k.locationlens.enums.CalendarRole</include>
 									</includes>
 									<limits>
 										<limit>

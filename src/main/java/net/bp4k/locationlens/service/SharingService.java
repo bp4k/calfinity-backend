@@ -45,21 +45,22 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *
  * <h2>Decisions (MC/DC labels)</h2>
  * Each decision below is marked in the code with a {@code // Dn} comment.
- * {@code SharingServiceMcdcTest} covers D1 to D7 ({@code getMembers}).
+ * {@code SharingServiceMcdcTest} covers D1, D2, D6 and D7
+ * ({@code getMembers}).
  * {@code SharingInviteMcdcTest} and {@code SharingServiceRaceTest} cover
  * D8 to D17 ({@code inviteMember}, which also reuses D1 and D2).
  * {@code SharingChangeRoleMcdcTest} covers D18 and D19
- * ({@code changeMemberRole}, which also reuses D1, D2, D11 and D12).
+ * ({@code changeMemberRole}, which also reuses D1, D2 and D11).
  * {@code SharingRemoveMcdcTest} covers D20 to D22 ({@code removeMember},
  * which also reuses D1 and D2).
  * <ul>
  *   <li>D1: {@code A || B}, where A = {@code userId == null} and
  *       B = {@code userId.isBlank()}</li>
  *   <li>D2: P = calendar found (active)</li>
- *   <li>D3: O = caller is the owner</li>
- *   <li>D4: M = caller's non-removed membership found</li>
- *   <li>D5: {@code C || E}, where C = {@code status != ACTIVE} and
- *       E = {@code role != EDITOR}</li>
+ *   <li>D3, D4, D5: <i>retired</i>. The member-list access check moved to
+ *       {@code CalendarPermissionService.requireRole(EDITOR)}: D3 is now
+ *       PD4, D4 is PD5, and D5's status condition is the ACTIVE filter in
+ *       PD5, with its role condition in PD6.</li>
  *   <li>D6: L = another membership row remains in the loop</li>
  *   <li>D7: S = the membership row belongs to the owner</li>
  *   <li>D8: Q = {@code request == null}</li>
@@ -69,8 +70,8 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *       R = {@code !EMAIL.matches}</li>
  *   <li>D11: {@code N || O}, where N = {@code role == null} and
  *       O = {@code role == OWNER}</li>
- *   <li>D12: W = {@code !userId.equals(ownerId)} (caller is not the
- *       owner)</li>
+ *   <li>D12: <i>retired</i>. The owner-only check moved to
+ *       {@code CalendarPermissionService.requireRole(OWNER)} (PD4 to PD6).</li>
  *   <li>D13: U = invitee's email is known</li>
  *   <li>D14: S = invitee is the owner (self-invite)</li>
  *   <li>D15: E = a membership row exists (removed rows included)</li>

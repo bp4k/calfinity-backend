@@ -21,7 +21,9 @@ public enum CalendarRole {
      * @return true when this role is at least {@code required}
      */
     public boolean grants(CalendarRole required) {
+        // RD1: N = required == null; NullPointerException when N
         Objects.requireNonNull(required, "required role");
+        // RD2: GE = this rank >= required rank (covered by CalendarRoleTest)
         return rank() >= required.rank();
     }
 

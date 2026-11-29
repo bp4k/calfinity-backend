@@ -45,6 +45,24 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * owner-only: editors keep the right they already had (see the README).
  * Members removing themselves is not a role check; see
  * {@code SharingService.removeMember}.
+ *
+ * <h2>Decisions (MC/DC labels, covered by {@code CalendarPermissionMcdcTest})</h2>
+ * <ul>
+ *   <li>PD1: R = {@code requiredRole == null} (IllegalArgumentException)</li>
+ *   <li>PD2: {@code A || B}, where A = {@code userId == null} and
+ *       B = {@code userId.isBlank()} (401 in requireRole, empty in
+ *       findRole)</li>
+ *   <li>PD3: P = active calendar found (404 in requireRole, empty in
+ *       findRole)</li>
+ *   <li>PD4: O = the user is the owner (role OWNER without a lookup)</li>
+ *   <li>PD5: M = an ACTIVE, non-removed membership is found (no role
+ *       otherwise)</li>
+ *   <li>PD6: G = the role grants the required role (403 when not)</li>
+ *   <li>PD7: {@code RP && G} in {@code hasRole}, where RP = a role is
+ *       present</li>
+ * </ul>
+ * These replace the retired {@code SharingService} labels D3, D4, D5 and
+ * D12, whose logic moved here.
  */
 @Service
 public class CalendarPermissionService {
@@ -106,11 +124,13 @@ public class CalendarPermissionService {
     @Transactional(readOnly = true)
     public void requireRole(
             String userId, String calendarId, CalendarRole requiredRole) {
-        requireNonNullRole(requiredRole);
+        requireNonNullRole(requiredRole); // PD1
+        // PD2: A = userId == null, B = userId.isBlank(); 401 when A || B
         if (isBlank(userId)) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Authenticated user is required");
         }
+        // PD3: P = active calendar found; 404 when not P
         CalendarEntity calendar = calendarRepository
                 .findByIdAndDeletedAtIsNull(calendarId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -124,9 +144,11 @@ public class CalendarPermissionService {
      */
     @Transactional(readOnly = true)
     public Optional<CalendarRole> findRole(String userId, String calendarId) {
+        // PD2: A || B; empty when true
         if (isBlank(userId)) {
             return Optional.empty();
         }
+        // PD3: P = active calendar found; empty when not P
         return calendarRepository.findByIdAndDeletedAtIsNull(calendarId)
                 .flatMap(calendar -> findRole(userId, calendar));
     }
@@ -141,10 +163,12 @@ public class CalendarPermissionService {
      */
     CalendarRole requireRole(
             String userId, CalendarEntity calendar, CalendarRole requiredRole) {
-        requireNonNullRole(requiredRole);
+        requireNonNullRole(requiredRole); // PD1
+        // PD4 and PD5 decide the role; no role gives 403.
         CalendarRole role = findRole(userId, calendar)
                 .orElseThrow(() -> forbidden(
                         "You do not have access to this calendar"));
+        // PD6: G = role grants requiredRole; 403 when not G
         if (!role.grants(requiredRole)) {
             throw forbidden("This action requires the " + requiredRole
                     + " role or higher");
@@ -154,11 +178,13 @@ public class CalendarPermissionService {
 
     /** {@link #findRole(String, String)} for an already loaded, active calendar. */
     Optional<CalendarRole> findRole(String userId, CalendarEntity calendar) {
+        // PD4: O = user is the owner; OWNER when O.
         // Checked first, so a stray membership row for the owner cannot
         // lower their role.
         if (userId.equals(calendar.getOwnerId())) {
             return Optional.of(CalendarRole.OWNER);
         }
+        // PD5: M = ACTIVE, non-removed membership found; no role when not M.
         // Only ACTIVE memberships grant a role. PENDING invitations and
         // removed rows grant nothing.
         return membershipRepository
@@ -169,12 +195,15 @@ public class CalendarPermissionService {
 
     private boolean hasRole(
             String userId, String calendarId, CalendarRole requiredRole) {
+        // PD7: RP = role present, G = role grants requiredRole; true when
+        // RP && G
         return findRole(userId, calendarId)
                 .map(role -> role.grants(requiredRole))
                 .orElse(false);
     }
 
     private static void requireNonNullRole(CalendarRole requiredRole) {
+        // PD1: R = requiredRole == null; IllegalArgumentException when R
         if (requiredRole == null) {
             throw new IllegalArgumentException("requiredRole must not be null");
         }

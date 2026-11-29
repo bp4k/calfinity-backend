@@ -10,6 +10,17 @@ import org.junit.jupiter.params.provider.CsvSource;
 /**
  * Tests of {@link CalendarRole#grants}. Test IDs G1 to G10 match the
  * approved plan.
+ *
+ * <p>These also give MC/DC coverage of the two decisions in {@code grants},
+ * whose labels match the {@code // RDn} comments in {@code CalendarRole}:
+ * <pre>
+ * Decision                     | Rows                                 | Shows
+ * RD1: N = required == null    | G10 (N=T, NPE) / G1 to G9 (N=F)      | N
+ * RD2: GE = rank >= rank       | G4 (F: EDITOR < OWNER), G5 (T: equal),| GE (G4/G5)
+ *                              | G2 (T: OWNER > EDITOR, boundary)     |
+ * </pre>
+ * G1 to G9 also run every case of the {@code rank()} switch, both as the
+ * receiver and as the argument.
  */
 class CalendarRoleTest {
 
