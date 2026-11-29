@@ -9,10 +9,12 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import net.bp4k.locationlens.dto.ChangeMemberRoleRequest;
 import net.bp4k.locationlens.dto.InviteMemberRequest;
 import net.bp4k.locationlens.dto.MembershipResponse;
 import net.bp4k.locationlens.service.SharingService;
@@ -32,7 +34,6 @@ import net.bp4k.locationlens.service.SharingService;
  * <p>Planned endpoints (not implemented yet), which should be added here:
  * <ul>
  *   <li>accepting an invitation ({@code PENDING} becomes {@code ACTIVE})</li>
- *   <li>{@code PUT /members/{userId}}: change a member's role</li>
  *   <li>{@code DELETE /members/{userId}}: remove a member (soft delete)</li>
  * </ul>
  * When they land, the test helpers in {@code SharingFixtures} should be
@@ -86,5 +87,26 @@ public class SharingController {
         return ResponseEntity.status(HttpStatus.CREATED).body(
                 sharingService.inviteMember(
                         jwt.getSubject(), calendarId, request));
+    }
+
+    /**
+     * {@code PUT /api/v1/calendars/{calendarId}/members/{memberId}}: changes a
+     * member's role. {@code memberId} is the member's user ID. Only the owner
+     * may do this. See {@link SharingService#changeMemberRole} for the rules.
+     *
+     * @return 200 with the updated membership; 400 for a missing or
+     *         malformed body, or a role that is missing, unknown or
+     *         {@code OWNER}; 401 without a valid token; 403 unless the caller
+     *         is the owner; 404 for a missing calendar or a missing or
+     *         removed member; 409 when the target is the owner
+     */
+    @PutMapping("/members/{memberId}")
+    public MembershipResponse changeMemberRole(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String calendarId,
+            @PathVariable String memberId,
+            @RequestBody ChangeMemberRoleRequest request) {
+        return sharingService.changeMemberRole(
+                jwt.getSubject(), calendarId, memberId, request.role());
     }
 }

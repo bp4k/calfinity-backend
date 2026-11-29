@@ -123,6 +123,29 @@ Errors, checked in this order:
 | 400 | the email is the owner's own (self-invite) |
 | 409 | the user is already a pending or active member |
 
+### Changing a member's role
+
+`PUT /api/v1/calendars/{calendarId}/members/{memberId}` with
+`{"role":"VIEWER"}` changes a member's role. `memberId` is the member's
+`userId` as returned by the members list, and `role` is `EDITOR` or `VIEWER`.
+Only the calendar owner may change roles. It returns **200** with the
+updated membership. A `PENDING` invitation can have its role changed and stays
+`PENDING`. Setting the role a member already has succeeds and changes nothing.
+Ownership transfer is not supported, so `OWNER` is not an accepted role. The
+owner's own role cannot be changed, because the calendar has exactly one
+owner.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 400 | body missing or malformed; role missing, unknown, or `OWNER` |
+| 404 | calendar missing or deleted |
+| 403 | caller is not the owner (also hides whether the target is a member) |
+| 409 | `memberId` is the owner (would demote the final owner) |
+| 404 | `memberId` has no membership, or was removed |
+
 ## Calendar persistence
 
 Calendar persistence uses Spring Data JPA with PostgreSQL, a straightforward

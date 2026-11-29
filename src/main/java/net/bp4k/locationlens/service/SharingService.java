@@ -35,8 +35,8 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * </ul>
  *
  * <h2>Planned operations</h2>
- * {@link #getMembers} and {@link #inviteMember} exist so far. Accept,
- * change-role and remove operations are expected to be added here. They should reuse
+ * {@link #getMembers}, {@link #inviteMember} and {@link #changeMemberRole}
+ * exist so far. Accept and remove operations are expected to be added here. They should reuse
  * {@link #requireUserId}, {@link #findActiveCalendar} and the
  * {@code ResponseStatusException} helpers, so that the 401/404/403 order
  * stays the same across the sharing API.
@@ -184,6 +184,64 @@ public class SharingService {
         return toResponse(membership);
     }
 
+    /**
+     * Changes the role of a calendar member or pending invitee.
+     *
+     * <p>Only the owner may change roles. A {@code PENDING} invitation can
+     * have its role changed and stays {@code PENDING}. Setting the role a
+     * member already has succeeds and changes nothing. The owner's own role
+     * can never be changed: there is exactly one owner, stored on the
+     * calendar, so any change would demote the final owner. Ownership
+     * transfer ({@code OWNER} as the new role) is not supported.
+     *
+     * <p>Checks run in this order:
+     * <ol>
+     *   <li>401 when {@code ownerId} is null or blank</li>
+     *   <li>400 when {@code role} is null or {@code OWNER}</li>
+     *   <li>404 when the calendar is missing or soft-deleted</li>
+     *   <li>403 when the caller is not the owner</li>
+     *   <li>409 when {@code memberId} is the owner (demoting the final
+     *       owner)</li>
+     *   <li>404 when {@code memberId} has no membership, or it was
+     *       removed</li>
+     * </ol>
+     *
+     * @param ownerId    the authenticated caller's subject
+     * @param calendarId the calendar
+     * @param memberId   the member's user ID (as in {@code MembershipResponse.userId})
+     * @param role       the new role
+     * @return the updated membership; its status is unchanged
+     * @throws ResponseStatusException with the statuses listed above
+     */
+    @Transactional
+    public MembershipResponse changeMemberRole(
+            String ownerId, String calendarId, String memberId,
+            CalendarRole role) {
+        requireUserId(ownerId); // D1
+        // Same rule as invites: EDITOR or VIEWER only (no ownership transfer).
+        CalendarRole newRole = requireInvitableRole(role); // D11
+        CalendarEntity calendar = findActiveCalendar(calendarId); // D2
+        requireOwner(calendar, ownerId); // D12
+
+        // The owner is the only owner and has no membership row, so changing
+        // their role would leave the calendar without an owner. This check
+        // runs before the lookup, so a stray membership row for the owner is
+        // never touched.
+        if (calendar.getOwnerId().equals(memberId)) {
+            throw conflict("The calendar owner's role cannot be changed");
+        }
+
+        // Status-blind lookup: PENDING invitations can be changed too.
+        // Removed rows are excluded, so a removed member gets 404.
+        CalendarMembershipEntity membership = membershipRepository
+                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
+                        calendar.getId(), memberId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Member not found"));
+        membership.setRole(newRole); // Status is left as it is.
+        return toResponse(membershipRepository.save(membership));
+    }
+
     /** 400 unless the email is present, at most 254 characters and has the shape a@b. */
     private static String validateEmail(String email) {
         // D9: A = email == null, B = email.isBlank(); 400 when A || B
@@ -212,7 +270,7 @@ public class SharingService {
     private static void requireOwner(CalendarEntity calendar, String userId) {
         // D12: W = caller is not the owner; 403 when W
         if (!userId.equals(calendar.getOwnerId())) {
-            throw forbidden("Only the calendar owner can invite members");
+            throw forbidden("Only the calendar owner can manage members");
         }
     }
 
