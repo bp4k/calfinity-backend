@@ -146,6 +146,32 @@ Errors, checked in this order:
 | 409 | `memberId` is the owner (would demote the final owner) |
 | 404 | `memberId` has no membership, or was removed |
 
+### Removing a member
+
+`DELETE /api/v1/calendars/{calendarId}/members/{memberId}` removes a member
+and returns **204 No Content**. `memberId` is the member's `userId`.
+
+- The **owner** may remove any member. Removing a `PENDING` invitee revokes
+  the invitation.
+- An **editor or viewer** may remove only themselves: leaving the calendar,
+  or declining a pending invitation.
+- The **owner** can never be removed, because the calendar has exactly one
+  owner.
+
+Removal is a soft delete: `deleted_at` is set and the row is kept, so
+re-inviting the person reuses it. A removed member loses access immediately.
+Removing the same member twice gets 404 the second time.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 404 | calendar missing or deleted |
+| 403 | caller is neither the owner nor the member being removed (also hides whether the target is a member) |
+| 409 | `memberId` is the owner, including the owner removing themselves |
+| 404 | `memberId` has no membership, or it was already removed |
+
 ## Calendar persistence
 
 Calendar persistence uses Spring Data JPA with PostgreSQL, a straightforward

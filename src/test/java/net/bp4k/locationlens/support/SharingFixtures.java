@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.support;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import org.springframework.stereotype.Component;
 
@@ -22,7 +23,8 @@ import net.bp4k.locationlens.service.UserDirectory;
  * classpath.
  *
  * <p>Where a real operation exists, the fixture uses it: {@link #invite}
- * goes through {@link SharingService#inviteMember}, and {@link #registerUser}
+ * goes through {@link SharingService#inviteMember}, {@link #removeMember}
+ * through {@link SharingService#removeMember}, and {@link #registerUser}
  * through {@link UserDirectory#recordUser}, which is what the provisioning
  * filter calls. Operations without an endpoint yet are simulated by writing
  * to the repositories. Each such method has a {@code TODO} naming the
@@ -123,14 +125,23 @@ public class SharingFixtures {
     }
 
     /**
-     * Removes a member by soft-deleting the membership.
-     *
-     * <p>TODO: replace with the remove-member endpoint (for example
-     * {@code DELETE /api/v1/calendars/{id}/members/{userId}}) once it exists.
+     * Removes a member as the calendar's owner, through the real
+     * {@link SharingService#removeMember} logic (a soft delete).
      */
     public void removeMember(CalendarMembershipEntity membership) {
-        membership.setDeletedAt(Instant.now());
-        membershipRepository.save(membership);
+        // getId() on the lazy calendar reference does not need a session.
+        CalendarEntity calendar = calendarRepository
+                .findById(membership.getCalendar().getId())
+                .orElseThrow();
+        sharingService.removeMember(
+                calendar.getOwnerId(), calendar.getId(), membership.getUserId());
+    }
+
+    /** The membership row for a user, removed rows included, read fresh. */
+    public Optional<CalendarMembershipEntity> findMembership(
+            CalendarEntity calendar, String userId) {
+        return membershipRepository.findByCalendar_IdAndUserId(
+                calendar.getId(), userId);
     }
 
     /** Number of membership rows for a calendar, removed ones included. */

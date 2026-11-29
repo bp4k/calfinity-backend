@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -34,7 +35,6 @@ import net.bp4k.locationlens.service.SharingService;
  * <p>Planned endpoints (not implemented yet), which should be added here:
  * <ul>
  *   <li>accepting an invitation ({@code PENDING} becomes {@code ACTIVE})</li>
- *   <li>{@code DELETE /members/{userId}}: remove a member (soft delete)</li>
  * </ul>
  * When they land, the test helpers in {@code SharingFixtures} should be
  * switched to call them.
@@ -108,5 +108,26 @@ public class SharingController {
             @RequestBody ChangeMemberRoleRequest request) {
         return sharingService.changeMemberRole(
                 jwt.getSubject(), calendarId, memberId, request.role());
+    }
+
+    /**
+     * {@code DELETE /api/v1/calendars/{calendarId}/members/{memberId}}:
+     * removes a member. {@code memberId} is the member's user ID. The owner
+     * may remove anyone except themselves; an editor or viewer may remove
+     * only themselves (leave, or decline an invitation). See
+     * {@link SharingService#removeMember} for the rules.
+     *
+     * @return 204 on success; 401 without a valid token; 403 when the caller
+     *         is neither the owner nor the member; 404 for a missing calendar
+     *         or a missing or already removed member; 409 when the target is
+     *         the owner
+     */
+    @DeleteMapping("/members/{memberId}")
+    public ResponseEntity<Void> removeMember(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable String calendarId,
+            @PathVariable String memberId) {
+        sharingService.removeMember(jwt.getSubject(), calendarId, memberId);
+        return ResponseEntity.noContent().build();
     }
 }

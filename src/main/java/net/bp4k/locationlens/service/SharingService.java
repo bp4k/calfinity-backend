@@ -1,5 +1,6 @@
 package net.bp4k.locationlens.service;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -35,8 +36,9 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * </ul>
  *
  * <h2>Planned operations</h2>
- * {@link #getMembers}, {@link #inviteMember} and {@link #changeMemberRole}
- * exist so far. Accept and remove operations are expected to be added here. They should reuse
+ * {@link #getMembers}, {@link #inviteMember}, {@link #changeMemberRole} and
+ * {@link #removeMember} exist so far. Accepting an invitation is expected to
+ * be added here. They should reuse
  * {@link #requireUserId}, {@link #findActiveCalendar} and the
  * {@code ResponseStatusException} helpers, so that the 401/404/403 order
  * stays the same across the sharing API.
@@ -247,6 +249,78 @@ public class SharingService {
                         HttpStatus.NOT_FOUND, "Member not found"));
         membership.setRole(newRole); // Status is left as it is.
         return toResponse(membershipRepository.save(membership));
+    }
+
+    /**
+     * Removes a member from a calendar, or lets a member leave it.
+     *
+     * <p>The owner may remove any member, which also revokes a
+     * {@code PENDING} invitation. An editor or viewer may remove only
+     * themselves: leaving the calendar, or declining a pending invitation.
+     * The owner can never be removed, because the calendar has exactly one
+     * owner.
+     *
+     * <p>Removal is a soft delete ({@code deletedAt} is set). The row is kept,
+     * so a later invite reuses it, and every access check ignores it from
+     * then on.
+     *
+     * <p>Checks run in this order:
+     * <ol>
+     *   <li>401 when {@code callerId} is null or blank</li>
+     *   <li>404 when the calendar is missing or soft-deleted</li>
+     *   <li>403 when the caller is neither the owner nor {@code memberId}</li>
+     *   <li>409 when {@code memberId} is the owner (removing the final owner,
+     *       including the owner removing themselves)</li>
+     *   <li>404 when {@code memberId} has no membership, or it was already
+     *       removed</li>
+     * </ol>
+     *
+     * @param callerId   the authenticated caller's subject: the owner, or the
+     *                   member removing themselves. The spec calls this
+     *                   {@code ownerId}; it was renamed because members may
+     *                   also call it.
+     * @param calendarId the calendar
+     * @param memberId   the user ID of the member to remove
+     * @throws ResponseStatusException with the statuses listed above
+     */
+    @Transactional
+    public void removeMember(
+            String callerId, String calendarId, String memberId) {
+        requireUserId(callerId); // D1
+        CalendarEntity calendar = findActiveCalendar(calendarId); // D2
+        requireOwnerOrSelf(calendar, callerId, memberId);
+
+        // The owner has no membership row and is the only owner. Removing
+        // them would leave the calendar ownerless. This check runs before the
+        // lookup, so a stray membership row for the owner is never touched.
+        if (calendar.getOwnerId().equals(memberId)) {
+            throw conflict("The calendar owner cannot be removed");
+        }
+
+        // Status-blind lookup: PENDING invitations can be revoked or
+        // declined too. Already removed rows are excluded, so removing twice
+        // gets 404.
+        CalendarMembershipEntity membership = membershipRepository
+                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
+                        calendar.getId(), memberId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Member not found"));
+        // Soft delete: the row is kept so a later invite can reuse it.
+        membership.setDeletedAt(Instant.now());
+        membershipRepository.save(membership);
+    }
+
+    /**
+     * 403 unless the caller is the owner (who may remove anyone) or is
+     * removing themselves (leaving or declining).
+     */
+    private static void requireOwnerOrSelf(
+            CalendarEntity calendar, String callerId, String memberId) {
+        if (!callerId.equals(calendar.getOwnerId())
+                && !callerId.equals(memberId)) {
+            throw forbidden(
+                    "Only the calendar owner can remove other members");
+        }
     }
 
     /** 400 unless the email is present, at most 254 characters and has the shape a@b. */
