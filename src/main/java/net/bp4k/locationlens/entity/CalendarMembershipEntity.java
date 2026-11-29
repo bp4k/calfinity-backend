@@ -17,6 +17,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import net.bp4k.locationlens.enums.CalendarRole;
+import net.bp4k.locationlens.enums.MembershipStatus;
 
 @Entity
 @Table(
@@ -42,6 +43,10 @@ public class CalendarMembershipEntity {
     @Column(nullable = false, length = 16)
     private CalendarRole role;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private MembershipStatus status = MembershipStatus.ACTIVE;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -60,6 +65,15 @@ public class CalendarMembershipEntity {
         this.calendar = calendar;
         this.userId = userId;
         this.role = role;
+    }
+
+    public CalendarMembershipEntity(
+            CalendarEntity calendar,
+            String userId,
+            CalendarRole role,
+            MembershipStatus status) {
+        this(calendar, userId, role);
+        this.status = status;
     }
 
     @PrePersist
@@ -83,6 +97,10 @@ public class CalendarMembershipEntity {
 
     public CalendarRole getRole() {
         return role;
+    }
+
+    public MembershipStatus getStatus() {
+        return status;
     }
 
     public Instant getCreatedAt() {

@@ -73,6 +73,24 @@ calendar is allowed per owner (enforced both in the service and by a partial
 unique index); soft-deleted personal calendars do not count against the
 limit.
 
+## Sharing API
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /api/v1/calendars/{calendarId}/members` | Lists who has access to a calendar. Callable by the calendar owner or an active `EDITOR`. |
+
+Like every bearer-protected endpoint it lives under `/api/v1`. The response is
+a JSON array of `{"userId","role","status","joinedAt"}`. The owner is always
+first (`role` `OWNER`, `status` `ACTIVE`, `joinedAt` is the calendar creation
+time), followed by members oldest first. `status` is `ACTIVE`, or `PENDING` for
+an invitation not yet accepted (`calendar_memberships.status`, modelled in
+`CalendarMembershipEntity`, defaulting to `ACTIVE`). Removed (soft-deleted)
+members are not listed.
+
+Errors: 401 for a missing or invalid token, 404 when the calendar is missing or
+deleted, 403 when the caller is a `VIEWER`, a pending invitee, a removed
+member, or not a member at all.
+
 ## Calendar persistence
 
 Calendar persistence uses Spring Data JPA with PostgreSQL, a straightforward

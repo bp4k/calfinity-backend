@@ -21,4 +21,9 @@ public interface CalendarMembershipRepository
     Optional<CalendarMembershipEntity>
             findByCalendar_IdAndUserIdAndDeletedAtIsNull(
                     String calendarId, String userId);
+
+    // Includes PENDING rows; excludes removed (soft-deleted) ones.
+    List<CalendarMembershipEntity>
+            findAllByCalendar_IdAndDeletedAtIsNullOrderByCreatedAtAsc(
+                    String calendarId);
 }
