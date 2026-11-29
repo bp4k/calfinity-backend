@@ -285,22 +285,17 @@ the event migration to H2 in PostgreSQL mode; a real PostgreSQL migration run
 is still needed before production rollout.
 ## Calendar occurrence display API
 
-`GET /api/v1/calendars/{calendarId}/occurrences?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z`
-requires a bearer token and calendar access. Start is inclusive and end exclusive.
-The range must be positive and at most 12 calendar months in UTC. Results are
-ordered by start and event ID. Occurrences crossing range boundaries are included;
-those ending exactly at start or starting exactly at end are excluded.
+GET /api/v1/calendars/{calendarId}/occurrences?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z
+requires a bearer token and calendar access. The positive range is limited to 12
+calendar months in UTC. Start is inclusive and end exclusive. Results are ordered
+by start and event ID and include events overlapping either range boundary.
 
-Event storage is being implemented separately. Register one Spring bean implementing
-`EventOccurrenceSource.findOccurrences(calendarId, start, end)` to connect it.
-The adapter must query active stored events, expand recurrence in the original
-calendar system, and return overlapping `EventOccurrenceResponse` values. Include
-events that start before the range but end inside it. Keep the parent event ID
-for repeated occurrences. Use UTC-midnight Gregorian boundaries and an exclusive
-end for all-day events. Retain source dates separately from Gregorian instants.
+StoredEventOccurrenceSource reads active events from EventRepository. Gregorian
+and Umm al-Qura Hijri source dates are converted for display while preserving the
+source fields. All-day ends are exclusive UTC-midnight dates; a missing end defaults
+to the next day. A timed event without an end is a point event at its start instant.
+Timed dates use the event's time zone and Java's standard DST resolution.
 
-Until the adapter exists, authorized requests receive 503 with code
-`EVENT_STORAGE_UNAVAILABLE`. This endpoint does not create or persist events.
-Tests use a fixture source for overlap filtering, sorting, permissions, recurrence
-instances, and storage availability. Verification with the teammate's repository
-and recurrence implementation remains pending.
+Event persistence currently has no recurrence rules, so stored recurring series
+cannot yet be expanded. Malayalam conversion returns 422 until its converter is
+implemented. Invalid stored date/time-zone fields also return 422.

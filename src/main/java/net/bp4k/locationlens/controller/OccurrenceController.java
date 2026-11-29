@@ -48,7 +48,9 @@ public class OccurrenceController {
         return source.findOccurrences(calendarId, start, end).stream()
                 .filter(event -> calendarId.equals(event.calendarId()))
                 .filter(event -> event.gregorianStart().isBefore(end)
-                        && event.gregorianEnd().isAfter(start))
+                        && (event.gregorianEnd().isAfter(start)
+                        || event.gregorianStart().equals(event.gregorianEnd())
+                        && !event.gregorianStart().isBefore(start)))
                 .sorted(Comparator.comparing(EventOccurrenceResponse::gregorianStart)
                         .thenComparing(EventOccurrenceResponse::eventId))
                 .toList();
@@ -60,6 +62,7 @@ public class OccurrenceController {
             case 400 -> "INVALID_RANGE";
             case 403 -> "CALENDAR_ACCESS_DENIED";
             case 404 -> "CALENDAR_NOT_FOUND";
+            case 422 -> "EVENT_CONVERSION_FAILED";
             case 503 -> "EVENT_STORAGE_UNAVAILABLE";
             default -> "REQUEST_FAILED";
         };
