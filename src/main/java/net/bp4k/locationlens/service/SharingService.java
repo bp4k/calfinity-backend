@@ -97,14 +97,17 @@ public class SharingService {
     private final CalendarRepository calendarRepository;
     private final CalendarMembershipRepository membershipRepository;
     private final UserDirectory userDirectory;
+    private final CalendarPermissionService permissions;
 
     public SharingService(
             CalendarRepository calendarRepository,
             CalendarMembershipRepository membershipRepository,
-            UserDirectory userDirectory) {
+            UserDirectory userDirectory,
+            CalendarPermissionService permissions) {
         this.calendarRepository = calendarRepository;
         this.membershipRepository = membershipRepository;
         this.userDirectory = userDirectory;
+        this.permissions = permissions;
     }
 
     /**
@@ -150,7 +153,8 @@ public class SharingService {
         CalendarRole role = requireInvitableRole(request.role());
 
         CalendarEntity calendar = findActiveCalendar(calendarId); // D2
-        requireOwner(calendar, ownerId); // D12
+        // Manage members: OWNER only.
+        permissions.requireRole(ownerId, calendar, CalendarRole.OWNER);
 
         // D13: U = email is known; 404 when not U.
         // Resolved only after the owner check, so non-owners cannot use
@@ -234,7 +238,8 @@ public class SharingService {
         // Same rule as invites: EDITOR or VIEWER only (no ownership transfer).
         CalendarRole newRole = requireInvitableRole(role); // D11
         CalendarEntity calendar = findActiveCalendar(calendarId); // D2
-        requireOwner(calendar, ownerId); // D12
+        // Manage members: OWNER only.
+        permissions.requireRole(ownerId, calendar, CalendarRole.OWNER);
 
         // The owner is the only owner and has no membership row, so changing
         // their role would leave the calendar without an owner. This check
@@ -357,14 +362,6 @@ public class SharingService {
         return role;
     }
 
-    /** 403 unless the caller owns the calendar. */
-    private static void requireOwner(CalendarEntity calendar, String userId) {
-        // D12: W = caller is not the owner; 403 when W
-        if (!userId.equals(calendar.getOwnerId())) {
-            throw forbidden("Only the calendar owner can manage members");
-        }
-    }
-
     /**
      * Lists everyone who has, or has been invited to, access to a calendar.
      *
@@ -391,7 +388,8 @@ public class SharingService {
             String userId, String calendarId) {
         requireUserId(userId);
         CalendarEntity calendar = findActiveCalendar(calendarId);
-        requireCanViewMembers(calendar, userId);
+        // View the member list: EDITOR and up (owner or ACTIVE editor).
+        permissions.requireRole(userId, calendar, CalendarRole.EDITOR);
 
         List<MembershipResponse> members = new ArrayList<>();
         members.add(ownerEntry(calendar));
@@ -406,29 +404,6 @@ public class SharingService {
             members.add(toResponse(membership));
         }
         return members;
-    }
-
-    /**
-     * Allows the owner or an {@code ACTIVE} {@code EDITOR}; otherwise 403.
-     * Removed memberships are not found by the query, so they also get 403.
-     */
-    private void requireCanViewMembers(
-            CalendarEntity calendar, String userId) {
-        // D3: O = caller is the owner
-        if (userId.equals(calendar.getOwnerId())) {
-            return;
-        }
-        // D4: M = non-removed membership found; 403 when absent
-        CalendarMembershipEntity membership = membershipRepository
-                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
-                        calendar.getId(), userId)
-                .orElseThrow(() -> forbidden(
-                        "You do not have access to this calendar"));
-        // D5: C = status != ACTIVE, E = role != EDITOR; 403 when C || E
-        if (membership.getStatus() != MembershipStatus.ACTIVE
-                || membership.getRole() != CalendarRole.EDITOR) {
-            throw forbidden("Only owners and editors can view members");
-        }
     }
 
     private CalendarEntity findActiveCalendar(String calendarId) {

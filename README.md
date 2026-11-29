@@ -79,6 +79,33 @@ calendar is allowed per owner (enforced both in the service and by a partial
 unique index); soft-deleted personal calendars do not count against the
 limit.
 
+## Permissions
+
+Every role check goes through `CalendarPermissionService`. A user's effective
+role is `OWNER` if they own the calendar, otherwise the role of their
+`ACTIVE`, non-removed membership. Pending invitees, removed members and
+strangers have no role, and nobody has a role on a missing or deleted
+calendar. Roles are ranked `OWNER` > `EDITOR` > `VIEWER`, and each includes
+everything below it.
+
+| Action | Viewer | Editor | Owner | Check |
+| --- | --- | --- | --- | --- |
+| View calendar and events | Yes | Yes | Yes | `canViewCalendar`, `requireRole(VIEWER)` |
+| Create/edit events | No | Yes | Yes | `canEditCalendar`, `requireRole(EDITOR)` |
+| Edit calendar settings (name, color) | No | **Yes** | Yes | `requireRole(EDITOR)` |
+| View the member list | No | Yes | Yes | `requireRole(EDITOR)` |
+| Manage members (invite, change role, remove others) | No | No | Yes | `canManageMembers`, `requireRole(OWNER)` |
+| Delete calendar | No | No | Yes | `requireRole(OWNER)` |
+
+$${\color{red}\textbf{Changed from the 3.5 specification: editors can edit calendar settings (name and color).}}$$
+
+$${\color{red}\textbf{The specification makes this owner-only. Editors deliberately keep the right they already had.}}$$
+
+The `can*` functions return `false` instead of throwing. `requireRole`
+returns 401 for a missing user, then 404 for a missing or deleted calendar,
+then 403 when the role is too low. Any member may also remove themselves,
+which is not a role check; see "Removing a member" below.
+
 ## Sharing API
 
 | Method and path | Behavior |

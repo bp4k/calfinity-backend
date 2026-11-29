@@ -61,8 +61,8 @@ class SharingServiceRaceTest {
                 .thenThrow(new DataIntegrityViolationException(
                         "uq_calendar_membership_user"));
 
-        SharingService service =
-                new SharingService(calendars, memberships, users);
+        SharingService service = new SharingService(calendars, memberships,
+                users, new CalendarPermissionService(calendars, memberships));
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
                 () -> service.inviteMember("owner", "cal-1",
