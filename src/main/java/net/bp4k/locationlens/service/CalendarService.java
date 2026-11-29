@@ -18,6 +18,7 @@ import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
 import net.bp4k.locationlens.enums.CalendarRole;
 import net.bp4k.locationlens.enums.CalendarType;
+import net.bp4k.locationlens.enums.MembershipStatus;
 import net.bp4k.locationlens.repository.CalendarMembershipRepository;
 import net.bp4k.locationlens.repository.CalendarRepository;
 
@@ -31,12 +32,15 @@ public class CalendarService {
 
     private final CalendarRepository calendarRepository;
     private final CalendarMembershipRepository membershipRepository;
+    private final CalendarPermissionService permissions;
 
     public CalendarService(
             CalendarRepository calendarRepository,
-            CalendarMembershipRepository membershipRepository) {
+            CalendarMembershipRepository membershipRepository,
+            CalendarPermissionService permissions) {
         this.calendarRepository = calendarRepository;
         this.membershipRepository = membershipRepository;
+        this.permissions = permissions;
     }
 
     @Transactional(readOnly = true)
@@ -50,7 +54,8 @@ public class CalendarService {
         }
 
         for (CalendarMembershipEntity membership : membershipRepository
-                .findAllByUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(userId)) {
+                .findAllByUserIdAndStatusAndDeletedAtIsNullOrderByCreatedAtAsc(
+                        userId, MembershipStatus.ACTIVE)) {
             CalendarEntity calendar = membership.getCalendar();
             if (calendar.isDeleted()
                     || userId.equals(calendar.getOwnerId())) {
@@ -66,7 +71,9 @@ public class CalendarService {
     public CalendarResponse getCalendar(String userId, String calendarId) {
         requireUserId(userId);
         CalendarEntity calendar = findActiveCalendar(calendarId);
-        return toResponse(calendar, requireAccess(calendar, userId));
+        // View calendar: VIEWER and up.
+        return toResponse(calendar, permissions.requireRole(
+                userId, calendar, CalendarRole.VIEWER));
     }
 
     @Transactional
@@ -114,10 +121,10 @@ public class CalendarService {
         }
 
         CalendarEntity calendar = findActiveCalendar(calendarId);
-        CalendarRole role = requireAccess(calendar, userId);
-        if (role == CalendarRole.VIEWER) {
-            throw forbidden("Viewers cannot update calendars");
-        }
+        // Edit calendar settings: EDITOR and up. The 3.5 spec makes this
+        // owner-only. Editors deliberately keep the right (see the README).
+        CalendarRole role = permissions.requireRole(
+                userId, calendar, CalendarRole.EDITOR);
 
         calendar.setName(validateName(request.name()));
         calendar.setColor(validateColor(request.color()));
@@ -128,9 +135,8 @@ public class CalendarService {
     public void deleteCalendar(String userId, String calendarId) {
         requireUserId(userId);
         CalendarEntity calendar = findActiveCalendar(calendarId);
-        if (!userId.equals(calendar.getOwnerId())) {
-            throw forbidden("Only the calendar owner can delete it");
-        }
+        // Delete calendar: OWNER only.
+        permissions.requireRole(userId, calendar, CalendarRole.OWNER);
 
         // Soft delete: memberships are kept, but the calendar disappears
         // from reads that filter on deletedAt.
@@ -141,19 +147,6 @@ public class CalendarService {
     private CalendarEntity findActiveCalendar(String calendarId) {
         return calendarRepository.findByIdAndDeletedAtIsNull(calendarId)
                 .orElseThrow(() -> notFound("Calendar not found"));
-    }
-
-    private CalendarRole requireAccess(
-            CalendarEntity calendar, String userId) {
-        if (userId.equals(calendar.getOwnerId())) {
-            return CalendarRole.OWNER;
-        }
-        return membershipRepository
-                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
-                        calendar.getId(), userId)
-                .map(CalendarMembershipEntity::getRole)
-                .orElseThrow(() -> forbidden(
-                        "You do not have access to this calendar"));
     }
 
     private static CalendarResponse toResponse(
@@ -194,10 +187,6 @@ public class CalendarService {
 
     private static ResponseStatusException badRequest(String message) {
         return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
-    }
-
-    private static ResponseStatusException forbidden(String message) {
-        return new ResponseStatusException(HttpStatus.FORBIDDEN, message);
     }
 
     private static ResponseStatusException notFound(String message) {

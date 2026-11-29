@@ -5,8 +5,12 @@
 `GET /api/users/me` requires a Keycloak bearer access token and returns
 `{"id":"<Keycloak subject>","email":"user@example.com","displayName":"User Name"}`.
 The subject is the same user ID used by calendar ownership and membership APIs.
-The profile is available on the first valid request without provisioning a database
-record. Missing optional email claims produce `null`. Display names use `name`,
+The profile is available on the first valid request; no sign-up step is needed.
+Every authenticated `/api/v1/**` or `/api/users/me` request also records the
+caller's subject and lowercased email in the `users` table
+(`UserProvisioningFilter`, migration `V3__create_users_table.sql`), which is
+what makes them invitable by email. If another account already holds that
+email, the most recent login keeps it. Missing optional email claims produce `null`. Display names use `name`,
 then the available given/family names, then `preferred_username`, then the subject.
 Missing or invalid tokens receive HTTP 401. `/api/v1/me` retains its existing
 `first_name`, `last_name`, and `email` response for existing clients.
@@ -58,8 +62,10 @@ cannot choose another user's ID.
 Owned calendars are returned with the `OWNER` role, followed by calendars
 shared with the caller at their membership role. Soft-deleted calendars and
 revoked (soft-deleted) memberships are excluded. Shared access is read from
-active `calendar_memberships` records; this API does not yet include an
-endpoint to create or manage those memberships. Duplicate calendar/user
+active `calendar_memberships` records (status `ACTIVE`; a `PENDING`
+invitation grants no access until accepted, so the invitee neither sees the
+calendar in the list nor can read or update it). Invitations are created
+through the Sharing API below. Duplicate calendar/user
 membership rows are prevented by a database constraint.
 
 Deletion is a soft delete: the calendar's `deleted_at` timestamp is set, so
@@ -72,6 +78,126 @@ characters, and colors must be `#RRGGBB`; omitting color on create uses
 calendar is allowed per owner (enforced both in the service and by a partial
 unique index); soft-deleted personal calendars do not count against the
 limit.
+
+## Permissions
+
+Every role check goes through `CalendarPermissionService`. A user's effective
+role is `OWNER` if they own the calendar, otherwise the role of their
+`ACTIVE`, non-removed membership. Pending invitees, removed members and
+strangers have no role, and nobody has a role on a missing or deleted
+calendar. Roles are ranked `OWNER` > `EDITOR` > `VIEWER`, and each includes
+everything below it.
+
+| Action | Viewer | Editor | Owner | Check |
+| --- | --- | --- | --- | --- |
+| View calendar and events | Yes | Yes | Yes | `canViewCalendar`, `requireRole(VIEWER)` |
+| Create/edit events | No | Yes | Yes | `canEditCalendar`, `requireRole(EDITOR)` |
+| Edit calendar settings (name, color) | No | **Yes** | Yes | `requireRole(EDITOR)` |
+| View the member list | No | Yes | Yes | `requireRole(EDITOR)` |
+| Manage members (invite, change role, remove others) | No | No | Yes | `canManageMembers`, `requireRole(OWNER)` |
+| Delete calendar | No | No | Yes | `requireRole(OWNER)` |
+
+$${\color{red}\textbf{Changed from the 3.5 specification: editors can edit calendar settings (name and color).}}$$
+
+$${\color{red}\textbf{The specification makes this owner-only. Editors deliberately keep the right they already had.}}$$
+
+The `can*` functions return `false` instead of throwing. `requireRole`
+returns 401 for a missing user, then 404 for a missing or deleted calendar,
+then 403 when the role is too low. Any member may also remove themselves,
+which is not a role check; see "Removing a member" below.
+
+## Sharing API
+
+| Method and path | Behavior |
+| --- | --- |
+| `GET /api/v1/calendars/{calendarId}/members` | Lists who has access to a calendar. Callable by the calendar owner or an active `EDITOR`. |
+
+Like every bearer-protected endpoint it lives under `/api/v1`. The response is
+a JSON array of `{"userId","role","status","joinedAt"}`. The owner is always
+first (`role` `OWNER`, `status` `ACTIVE`, `joinedAt` is the calendar creation
+time), followed by members oldest first. `status` is `ACTIVE`, or `PENDING` for
+an invitation not yet accepted (`calendar_memberships.status`, modelled in
+`CalendarMembershipEntity` and added by migration
+`V2__add_membership_status.sql`; existing rows become `ACTIVE`). Removed
+(soft-deleted) members are not listed.
+
+Errors: 401 for a missing or invalid token, 404 when the calendar is missing or
+deleted, 403 when the caller is a `VIEWER`, a pending invitee, a removed
+member, or not a member at all.
+
+### Inviting a member
+
+`POST /api/v1/calendars/{calendarId}/members` with
+`{"email":"bob@example.com","role":"EDITOR"}` (`role` is `EDITOR` or
+`VIEWER`) invites a user. Only the calendar owner may invite. It returns
+**201** with the new membership (`status` `PENDING`). No `Location` header is
+sent yet, because there is no single-member endpoint. The email is trimmed
+and matched case-insensitively against the `users` table. Only people who
+have made at least one authenticated API request can be invited; anyone else
+is an unknown email. A previously removed member is re-invited by reusing
+their membership row: it is set back to `PENDING` with the new role, and the
+original `joinedAt` is kept.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 400 | body missing or malformed; email missing, blank, not of the form `a@b`, or over 254 characters; role missing, unknown, or `OWNER` |
+| 404 | calendar missing or deleted |
+| 403 | caller is not the owner (also hides whether an email is registered) |
+| 404 | no known user has that email |
+| 400 | the email is the owner's own (self-invite) |
+| 409 | the user is already a pending or active member |
+
+### Changing a member's role
+
+`PUT /api/v1/calendars/{calendarId}/members/{memberId}` with
+`{"role":"VIEWER"}` changes a member's role. `memberId` is the member's
+`userId` as returned by the members list, and `role` is `EDITOR` or `VIEWER`.
+Only the calendar owner may change roles. It returns **200** with the
+updated membership. A `PENDING` invitation can have its role changed and stays
+`PENDING`. Setting the role a member already has succeeds and changes nothing.
+Ownership transfer is not supported, so `OWNER` is not an accepted role. The
+owner's own role cannot be changed, because the calendar has exactly one
+owner.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 400 | body missing or malformed; role missing, unknown, or `OWNER` |
+| 404 | calendar missing or deleted |
+| 403 | caller is not the owner (also hides whether the target is a member) |
+| 409 | `memberId` is the owner (would demote the final owner) |
+| 404 | `memberId` has no membership, or was removed |
+
+### Removing a member
+
+`DELETE /api/v1/calendars/{calendarId}/members/{memberId}` removes a member
+and returns **204 No Content**. `memberId` is the member's `userId`.
+
+- The **owner** may remove any member. Removing a `PENDING` invitee revokes
+  the invitation.
+- An **editor or viewer** may remove only themselves: leaving the calendar,
+  or declining a pending invitation.
+- The **owner** can never be removed, because the calendar has exactly one
+  owner.
+
+Removal is a soft delete: `deleted_at` is set and the row is kept, so
+re-inviting the person reuses it. A removed member loses access immediately.
+Removing the same member twice gets 404 the second time.
+
+Errors, checked in this order:
+
+| Status | When |
+| --- | --- |
+| 401 | missing or invalid token |
+| 404 | calendar missing or deleted |
+| 403 | caller is neither the owner nor the member being removed (also hides whether the target is a member) |
+| 409 | `memberId` is the owner, including the owner removing themselves |
+| 404 | `memberId` has no membership, or it was already removed |
 
 ## Calendar persistence
 
