@@ -84,8 +84,9 @@ a JSON array of `{"userId","role","status","joinedAt"}`. The owner is always
 first (`role` `OWNER`, `status` `ACTIVE`, `joinedAt` is the calendar creation
 time), followed by members oldest first. `status` is `ACTIVE`, or `PENDING` for
 an invitation not yet accepted (`calendar_memberships.status`, modelled in
-`CalendarMembershipEntity`, defaulting to `ACTIVE`). Removed (soft-deleted)
-members are not listed.
+`CalendarMembershipEntity` and added by migration
+`V2__add_membership_status.sql`; existing rows become `ACTIVE`). Removed
+(soft-deleted) members are not listed.
 
 Errors: 401 for a missing or invalid token, 404 when the calendar is missing or
 deleted, 403 when the caller is a `VIEWER`, a pending invitee, a removed

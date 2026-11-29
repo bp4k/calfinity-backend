@@ -36,6 +36,21 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  * {@link #requireUserId}, {@link #findActiveCalendar} and the
  * {@code ResponseStatusException} helpers, so that the 401/404/403 order
  * stays the same across the sharing API.
+ *
+ * <h2>Decisions (MC/DC labels)</h2>
+ * Each decision below is marked in the code with a {@code // Dn} comment.
+ * {@code SharingServiceMcdcTest} covers each one with MC/DC.
+ * <ul>
+ *   <li>D1: {@code A || B}, where A = {@code userId == null} and
+ *       B = {@code userId.isBlank()}</li>
+ *   <li>D2: P = calendar found (active)</li>
+ *   <li>D3: O = caller is the owner</li>
+ *   <li>D4: M = caller's non-removed membership found</li>
+ *   <li>D5: {@code C || E}, where C = {@code status != ACTIVE} and
+ *       E = {@code role != EDITOR}</li>
+ *   <li>D6: L = another membership row remains in the loop</li>
+ *   <li>D7: S = the membership row belongs to the owner</li>
+ * </ul>
  */
 @Service
 public class SharingService {
@@ -80,9 +95,11 @@ public class SharingService {
 
         List<MembershipResponse> members = new ArrayList<>();
         members.add(ownerEntry(calendar));
+        // D6: L = another membership row remains
         for (CalendarMembershipEntity membership : membershipRepository
                 .findAllByCalendar_IdAndDeletedAtIsNullOrderByCreatedAtAsc(
                         calendar.getId())) {
+            // D7: S = row belongs to the owner (stray row, skip it)
             if (calendar.getOwnerId().equals(membership.getUserId())) {
                 continue;
             }
@@ -97,14 +114,17 @@ public class SharingService {
      */
     private void requireCanViewMembers(
             CalendarEntity calendar, String userId) {
+        // D3: O = caller is the owner
         if (userId.equals(calendar.getOwnerId())) {
             return;
         }
+        // D4: M = non-removed membership found; 403 when absent
         CalendarMembershipEntity membership = membershipRepository
                 .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
                         calendar.getId(), userId)
                 .orElseThrow(() -> forbidden(
                         "You do not have access to this calendar"));
+        // D5: C = status != ACTIVE, E = role != EDITOR; 403 when C || E
         if (membership.getStatus() != MembershipStatus.ACTIVE
                 || membership.getRole() != CalendarRole.EDITOR) {
             throw forbidden("Only owners and editors can view members");
@@ -112,6 +132,7 @@ public class SharingService {
     }
 
     private CalendarEntity findActiveCalendar(String calendarId) {
+        // D2: P = active calendar found; 404 when absent
         return calendarRepository.findByIdAndDeletedAtIsNull(calendarId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Calendar not found"));
@@ -135,6 +156,7 @@ public class SharingService {
     }
 
     private static void requireUserId(String userId) {
+        // D1: A = userId == null, B = userId.isBlank(); 401 when A || B
         if (userId == null || userId.isBlank()) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED, "Authenticated user is required");
