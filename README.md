@@ -1,5 +1,16 @@
 # Locationlens backend
 
+## Current user API
+
+`GET /api/users/me` requires a Keycloak bearer access token and returns
+`{"id":"<Keycloak subject>","email":"user@example.com","displayName":"User Name"}`.
+The subject is the same user ID used by calendar ownership and membership APIs.
+The profile is available on the first valid request without provisioning a database
+record. Missing optional email claims produce `null`. Display names use `name`,
+then the available given/family names, then `preferred_username`, then the subject.
+Missing or invalid tokens receive HTTP 401. `/api/v1/me` retains its existing
+`first_name`, `last_name`, and `email` response for existing clients.
+
 ## Prerequisite
 
 Install Java 21 and make it available as `java`. Use the included Maven wrapper;

@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.config;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -11,6 +12,9 @@ import org.springframework.security.config.annotation.web.configuration
     .EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.AuthenticationEntryPoint;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -66,10 +70,19 @@ public class SecurityConfig {
      */
     @Bean
     @Order(1)
-    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http)
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ObjectMapper objectMapper)
             throws Exception {
+        AuthenticationEntryPoint entryPoint = (request, response, exception) -> {
+            new BearerTokenAuthenticationEntryPoint().commence(request, response, exception);
+            if ("/api/users/me".equals(request.getServletPath())) {
+                response.setContentType("application/json");
+                objectMapper.writeValue(response.getOutputStream(), Map.of(
+                        "code", "INVALID_TOKEN",
+                        "message", "A valid bearer token is required."));
+            }
+        };
         return http
-            .securityMatcher("/api/v1/**")
+            .securityMatcher("/api/v1/**", "/api/users/me")
             .cors(withDefaults())
             .sessionManagement(session -> session.sessionCreationPolicy(
                     SessionCreationPolicy.STATELESS))
@@ -82,7 +95,9 @@ public class SecurityConfig {
                 // already-verified bearer access token.
                 auth.anyRequest().authenticated();
             })
-            .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()))
+            .exceptionHandling(errors -> errors.authenticationEntryPoint(entryPoint))
+            .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults())
+                    .authenticationEntryPoint(entryPoint))
             .build();
     }
 
