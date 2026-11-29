@@ -18,6 +18,7 @@ import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
 import net.bp4k.locationlens.enums.CalendarRole;
 import net.bp4k.locationlens.enums.CalendarType;
+import net.bp4k.locationlens.enums.MembershipStatus;
 import net.bp4k.locationlens.repository.CalendarMembershipRepository;
 import net.bp4k.locationlens.repository.CalendarRepository;
 
@@ -50,7 +51,8 @@ public class CalendarService {
         }
 
         for (CalendarMembershipEntity membership : membershipRepository
-                .findAllByUserIdAndDeletedAtIsNullOrderByCreatedAtAsc(userId)) {
+                .findAllByUserIdAndStatusAndDeletedAtIsNullOrderByCreatedAtAsc(
+                        userId, MembershipStatus.ACTIVE)) {
             CalendarEntity calendar = membership.getCalendar();
             if (calendar.isDeleted()
                     || userId.equals(calendar.getOwnerId())) {
@@ -148,9 +150,11 @@ public class CalendarService {
         if (userId.equals(calendar.getOwnerId())) {
             return CalendarRole.OWNER;
         }
+        // Only ACTIVE memberships grant access; a PENDING invitation is
+        // treated like no membership at all.
         return membershipRepository
-                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(
-                        calendar.getId(), userId)
+                .findByCalendar_IdAndUserIdAndStatusAndDeletedAtIsNull(
+                        calendar.getId(), userId, MembershipStatus.ACTIVE)
                 .map(CalendarMembershipEntity::getRole)
                 .orElseThrow(() -> forbidden(
                         "You do not have access to this calendar"));

@@ -58,7 +58,9 @@ cannot choose another user's ID.
 Owned calendars are returned with the `OWNER` role, followed by calendars
 shared with the caller at their membership role. Soft-deleted calendars and
 revoked (soft-deleted) memberships are excluded. Shared access is read from
-active `calendar_memberships` records; this API does not yet include an
+active `calendar_memberships` records (status `ACTIVE`; a `PENDING`
+invitation grants no access until accepted, so the invitee neither sees the
+calendar in the list nor can read or update it); this API does not yet include an
 endpoint to create or manage those memberships. Duplicate calendar/user
 membership rows are prevented by a database constraint.
 
