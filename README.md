@@ -134,3 +134,26 @@ now run the app
 ```
 ./mvnw spring:run
 ```
+
+## Event persistence foundation
+
+Flyway migration `V2__create_event_table.sql` adds events linked to existing
+calendars. `EventEntity` stores original calendar-system date/time fields,
+optional end dates, all-day status, a time-zone ID for timed events, creator,
+creation/update timestamps, and a JPA-managed version for optimistic locking.
+`ACTIVE` and `DELETED` distinguish live records from soft-deleted events.
+
+`EventRepository` provides calendar-scoped queries that filter by event status
+and exclude soft-deleted calendars. These are persistence methods, not an
+access-control boundary: the upcoming event service must check the caller's
+calendar permissions before using them.
+
+This foundation does not add event endpoints, recurrence storage/generation,
+calendar conversion, or service-level date validation. Those follow in the
+respective API/recurrence/conversion changes. The event table preserves source
+dates rather than converting them to Gregorian database dates.
+
+Run `./mvnw --batch-mode verify` to exercise event round trips, migrated table
+constraints, deleted-record filtering, and stale-update protection. Tests apply
+the event migration to H2 in PostgreSQL mode; a real PostgreSQL migration run
+is still needed before production rollout.
