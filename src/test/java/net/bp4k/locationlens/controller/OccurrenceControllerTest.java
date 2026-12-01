@@ -95,6 +95,15 @@ class OccurrenceControllerTest {
         verifyNoInteractions(source);
     }
 
+    @Test void rejectsOutOfCalendarRangeInstantsWithoutServerError() throws Exception {
+        mvc.perform(get(path).with(jwt().jwt(token -> token.subject("display-owner")))
+                .param("start", "+1000000000-01-01T00:00:00Z")
+                .param("end", "+1000000000-02-01T00:00:00Z"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_RANGE"));
+        verifyNoInteractions(source);
+    }
+
     @Test void deletedCalendarIsNotVisible() throws Exception {
         CalendarEntity calendar = calendars.findById(id).orElseThrow();
         calendar.setDeletedAt(Instant.now());
