@@ -21,7 +21,7 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
-@RequestMapping("/api/v1/calendars/{calendarId}/occurrences")
+@RequestMapping("/api/v1/calendars/{calendarId}")
 public class OccurrenceController {
     private final CalendarService calendars;
     private final ObjectProvider<EventOccurrenceSource> sources;
@@ -31,7 +31,7 @@ public class OccurrenceController {
         this.sources = sources;
     }
 
-    @GetMapping
+    @GetMapping("/occurrences")
     public List<EventOccurrenceResponse> getOccurrences(
             @AuthenticationPrincipal Jwt jwt, @PathVariable String calendarId,
             @RequestParam Instant start, @RequestParam Instant end) {
@@ -64,6 +64,17 @@ public class OccurrenceController {
                 .toList();
     }
 
+    @GetMapping(value = "/calendar.ics", produces = "text/calendar;charset=UTF-8")
+    public ResponseEntity<String> exportCalendar(
+            @AuthenticationPrincipal Jwt jwt, @PathVariable String calendarId,
+            @RequestParam Instant start, @RequestParam Instant end) {
+        List<EventOccurrenceResponse> events = getOccurrences(jwt, calendarId, start, end);
+        return ResponseEntity.ok()
+                .header("Cache-Control", "private, no-store")
+                .header("Content-Disposition", "attachment; filename=calendar.ics")
+                .body(net.bp4k.locationlens.calendar.ICalendarWriter.write(events, Instant.now()));
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, String>> handleStatus(ResponseStatusException error) {
         String code = switch (error.getStatusCode().value()) {
@@ -74,13 +85,15 @@ public class OccurrenceController {
             case 503 -> "EVENT_STORAGE_UNAVAILABLE";
             default -> "REQUEST_FAILED";
         };
-        return ResponseEntity.status(error.getStatusCode()).body(Map.of(
+        return ResponseEntity.status(error.getStatusCode())
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).body(Map.of(
                 "code", code, "message", error.getReason() == null ? code : error.getReason()));
     }
 
     @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
     public ResponseEntity<Map<String, String>> handleInvalidDate(Exception error) {
-        return ResponseEntity.badRequest().body(Map.of("code", "INVALID_RANGE",
+        return ResponseEntity.badRequest().contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .body(Map.of("code", "INVALID_RANGE",
                 "message", "Provide start and end as ISO-8601 timestamps with an offset."));
     }
 }
