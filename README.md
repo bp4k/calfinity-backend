@@ -299,3 +299,17 @@ Timed dates use the event's time zone and Java's standard DST resolution.
 Event persistence currently has no recurrence rules, so stored recurring series
 cannot yet be expanded. Malayalam conversion returns 422 until its converter is
 implemented. Invalid stored date/time-zone fields also return 422.
+
+## Calendar publishing groundwork for CalDAV
+
+GET /api/v1/calendars/{calendarId}/calendar.ics?start=2026-12-01T00:00:00Z&end=2027-01-01T00:00:00Z
+exports the requested range as UTF-8 text/calendar. It uses the same bearer
+authentication, calendar permissions, range validation, and event conversion as
+the occurrence endpoint. Responses are private and must not be cached.
+
+Exports use stable event IDs, UTC timed values, date-only all-day values with
+exclusive ends, escaped text, CRLF, and UTF-8-aware 75-octet line folding.
+This first publishing increment supports the current one-time event model.
+CalDAV discovery (PROPFIND/REPORT), subscription creation/revocation, conditional
+synchronization, and external-client interoperability remain to be implemented.
+Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
