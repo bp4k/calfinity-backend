@@ -69,6 +69,25 @@ class OccurrenceControllerTest {
                 .andExpect(status().isOk()).andExpect(content().json("[]"));
     }
 
+    @Test void exportsCalendarWithExistingAccessAndRangeChecks() throws Exception {
+        when(source.findOccurrences(id, start, end)).thenReturn(List.of(
+                occurrence("holiday", "2026-11-13T00:00:00Z", "2026-11-14T00:00:00Z", true)));
+        mvc.perform(get("/api/v1/calendars/" + id + "/calendar.ics")
+                .with(jwt().jwt(token -> token.subject("display-viewer")))
+                .param("start", start.toString()).param("end", end.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/calendar"))
+                .andExpect(header().string("Cache-Control", "private, no-store"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("DTSTART;VALUE=DATE:20261113")));
+    }
+
+    @Test void calendarExportRejectsAnonymousUsers() throws Exception {
+        mvc.perform(get("/api/v1/calendars/" + id + "/calendar.ics")
+                .param("start", start.toString()).param("end", end.toString()))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(source);
+    }
+
     @Test void rejectsUnauthenticatedAndUnauthorizedRequests() throws Exception {
         mvc.perform(get(path).param("start", start.toString()).param("end", end.toString()))
                 .andExpect(status().isUnauthorized());
@@ -92,6 +111,15 @@ class OccurrenceControllerTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_RANGE"));
         mvc.perform(get(path).with(jwt()).param("start", start.toString()))
                 .andExpect(status().isBadRequest());
+        verifyNoInteractions(source);
+    }
+
+    @Test void rejectsOutOfCalendarRangeInstantsWithoutServerError() throws Exception {
+        mvc.perform(get(path).with(jwt().jwt(token -> token.subject("display-owner")))
+                .param("start", "+1000000000-01-01T00:00:00Z")
+                .param("end", "+1000000000-02-01T00:00:00Z"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_RANGE"));
         verifyNoInteractions(source);
     }
 

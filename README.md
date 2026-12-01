@@ -324,3 +324,17 @@ Missing/invalid authentication returns 401, insufficient calendar permissions 40
 and missing/deleted calendars or events 404. Pending and removed memberships grant
 no access. Permission checks run again for every request. Update/delete endpoints
 and recurrence remain separate changes.
+
+## Calendar publishing groundwork for CalDAV
+
+GET /api/v1/calendars/{calendarId}/calendar.ics?start=2026-12-01T00:00:00Z&end=2027-01-01T00:00:00Z
+exports the requested range as UTF-8 text/calendar. It uses the same bearer
+authentication, calendar permissions, range validation, and event conversion as
+the occurrence endpoint. Responses are private and must not be cached.
+
+Exports use stable event IDs, UTC timed values, date-only all-day values with
+exclusive ends, escaped text, CRLF, and UTF-8-aware 75-octet line folding.
+This first publishing increment supports the current one-time event model.
+CalDAV discovery (PROPFIND/REPORT), subscription creation/revocation, conditional
+synchronization, and external-client interoperability remain to be implemented.
+Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
