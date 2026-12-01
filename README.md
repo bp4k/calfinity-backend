@@ -387,8 +387,8 @@ rejected so a save cannot silently shift the requested local time.
 Validation errors return `{code, message, fieldErrors}` with `code: INVALID_EVENT`.
 Missing/invalid authentication returns 401, insufficient calendar permissions 403,
 and missing/deleted calendars or events 404. Pending and removed memberships grant
-no access. Permission checks run again for every request. Deletion and recurrence
-remain separate changes.
+no access. Permission checks run again for every request. Recurrence remains
+separate work.
 
 `PUT /api/v1/events/{eventId}` replaces the editable fields of an existing one-time
 Gregorian event. Supply the same event fields as creation plus the current
@@ -398,6 +398,18 @@ are preserved. Timed/all-day validation is shared with creation. Missing/negativ
 versions return 400; stale versions and concurrent writes return 409 with
 `code: EVENT_CONFLICT`. Reload the event before retrying a stale edit. Deleted
 events/calendars return 404. Existing non-Gregorian events cannot be edited yet.
+
+`DELETE /api/v1/events/{eventId}` lets an owner or active editor soft-delete an
+event and returns 204 with no body. Viewers, pending/removed members, and strangers
+receive 403; unauthenticated callers receive 401. Missing or already-deleted events
+and events in deleted calendars return 404. The stored row is retained with status
+`DELETED`, and normal event reads, occurrences, and calendar exports exclude it.
+A stale edit cannot restore it. Concurrent writes use the existing optimistic-lock
+409 response. There are no external-provider mappings to remove yet.
+
+The event controller tests cover test-plan BB-06 (delete then reload) for timed
+and all-day events, including absent occurrences/exports, plus deletion permissions
+and unchanged storage after denied requests.
 
 ## Calendar publishing groundwork for CalDAV
 

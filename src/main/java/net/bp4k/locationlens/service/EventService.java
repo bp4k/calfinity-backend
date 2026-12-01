@@ -87,6 +87,14 @@ public class EventService {
         return toResponse(events.saveAndFlush(event));
     }
 
+    @Transactional
+    public void deleteEvent(String userId, String eventId) {
+        EventEntity event = activeEvent(eventId);
+        permissions.requireRole(userId, event.getCalendar().getId(), CalendarRole.EDITOR);
+        event.setStatus(EventStatus.DELETED);
+        events.saveAndFlush(event);
+    }
+
     private EventEntity activeEvent(String eventId) {
         return events.findByIdAndStatusAndCalendar_DeletedAtIsNull(eventId, EventStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
