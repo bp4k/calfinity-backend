@@ -127,6 +127,9 @@
 										<include>net.bp4k.locationlens.security.UserProvisioningFilter</include>
 										<include>net.bp4k.locationlens.service.CalendarPermissionService</include>
 										<include>net.bp4k.locationlens.enums.CalendarRole</include>
+										<include>net.bp4k.locationlens.calendar.GregorianRecurrence</include>
+										<include>net.bp4k.locationlens.service.RecurrenceService</include>
+										<include>net.bp4k.locationlens.controller.RecurrenceController</include>
 									</includes>
 									<limits>
 										<limit>
