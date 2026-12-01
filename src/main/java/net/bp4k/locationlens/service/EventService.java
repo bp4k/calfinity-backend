@@ -1,0 +1,178 @@
+package net.bp4k.locationlens.service;
+
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import net.bp4k.locationlens.dto.CreateEventRequest;
+import net.bp4k.locationlens.dto.EventResponse;
+import net.bp4k.locationlens.dto.SourceDateDto;
+import net.bp4k.locationlens.entity.EventEntity;
+import net.bp4k.locationlens.entity.SourceDate;
+import net.bp4k.locationlens.enums.CalendarRole;
+import net.bp4k.locationlens.enums.CalendarSystem;
+import net.bp4k.locationlens.enums.EventStatus;
+import net.bp4k.locationlens.repository.CalendarRepository;
+import net.bp4k.locationlens.repository.EventRepository;
+
+@Service
+public class EventService {
+    private final EventRepository events;
+    private final CalendarRepository calendars;
+    private final CalendarPermissionService permissions;
+
+    public EventService(EventRepository events, CalendarRepository calendars,
+            CalendarPermissionService permissions) {
+        this.events = events;
+        this.calendars = calendars;
+        this.permissions = permissions;
+    }
+
+    @Transactional(readOnly = true)
+    public List<EventResponse> getEvents(String userId, String calendarId) {
+        permissions.requireRole(userId, calendarId, CalendarRole.VIEWER);
+        return events
+                .findAllByCalendar_IdAndStatusAndCalendar_DeletedAtIsNullOrderByCreatedAtAscIdAsc(
+                        calendarId, EventStatus.ACTIVE)
+                .stream().map(EventService::toResponse).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public EventResponse getEvent(String userId, String eventId) {
+        EventEntity event = events.findByIdAndStatusAndCalendar_DeletedAtIsNull(
+                eventId, EventStatus.ACTIVE).orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Event not found"));
+        permissions.requireRole(userId, event.getCalendar().getId(), CalendarRole.VIEWER);
+        return toResponse(event);
+    }
+
+    @Transactional
+    public EventResponse createEvent(String userId, CreateEventRequest request) {
+        if (request == null || request.calendarId() == null || request.calendarId().isBlank()) {
+            throw new InvalidEventException(Map.of("calendarId", "Choose a calendar."));
+        }
+        // Check current membership on every save, including a form opened before access was revoked.
+        permissions.requireRole(userId, request.calendarId(), CalendarRole.EDITOR);
+        Map<String, String> errors = new LinkedHashMap<>();
+        String title = request.title() == null ? "" : request.title().trim();
+        if (title.isEmpty() || title.length() > 255) {
+            errors.put("title", "Enter a title of 1-255 characters.");
+        }
+        String location = request.location() == null ? null : request.location().trim();
+        if (location != null && location.length() > 255) {
+            errors.put("location", "Location must be at most 255 characters.");
+        }
+        if (request.allDay() == null) errors.put("allDay", "Specify whether the event is all-day.");
+        if (request.sourceSystem() != CalendarSystem.GREGORIAN) {
+            errors.put("sourceSystem", "Event creation currently supports Gregorian dates only.");
+        }
+        if (request.recurrence() != null) {
+            errors.put("recurrence", "Recurring event creation is not available yet.");
+        }
+        boolean allDay = Boolean.TRUE.equals(request.allDay());
+        SourceDate start = validateDate(request.sourceStart(), allDay, "sourceStart", errors);
+        SourceDate end = request.sourceEnd() == null ? null
+                : validateDate(request.sourceEnd(), allDay, "sourceEnd", errors);
+        ZoneId zone = null;
+        if (!allDay) {
+            try {
+                if (request.timeZone() == null || request.timeZone().isBlank()) {
+                    throw new DateTimeException("Missing time zone");
+                }
+                zone = ZoneId.of(request.timeZone());
+                if (request.timeZone().length() > 255) throw new DateTimeException("Time zone too long");
+            } catch (DateTimeException exception) {
+                errors.put("timeZone", "Enter a valid time zone, such as America/New_York.");
+            }
+        }
+        if (start != null && end != null && allDay && !date(start).isBefore(date(end))) {
+            errors.put("sourceEnd", "The exclusive end date must be after the start date.");
+        }
+        if (!allDay && zone != null) {
+            validateOffset(start, zone, "sourceStart", errors);
+            validateOffset(end, zone, "sourceEnd", errors);
+            if (start != null && end != null && errors.isEmpty()
+                    && !date(start).atTime(start.getTime()).atZone(zone).toInstant()
+                    .isBefore(date(end).atTime(end.getTime()).atZone(zone).toInstant())) {
+                errors.put("sourceEnd", "End must be after start.");
+            }
+        }
+        if (!errors.isEmpty()) throw new InvalidEventException(errors);
+        var calendar = calendars.findByIdAndDeletedAtIsNull(request.calendarId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Calendar not found"));
+        EventEntity event = new EventEntity(calendar, userId, title, allDay,
+                allDay ? null : zone.getId(), CalendarSystem.GREGORIAN, start, end);
+        event.setDescription(request.description());
+        event.setLocation(location);
+        return toResponse(events.saveAndFlush(event));
+    }
+
+    private static SourceDate validateDate(SourceDateDto value, boolean allDay,
+            String field, Map<String, String> errors) {
+        if (value == null) {
+            errors.put(field, "Enter a valid date.");
+            return null;
+        }
+        try {
+            if (value.year() < 1 || value.year() > 9999) throw new DateTimeException("Year out of range");
+            LocalDate.of(value.year(), value.month(), value.day());
+            LocalTime time = null;
+            if (allDay) {
+                if (value.time() != null && !value.time().isBlank()) {
+                    throw new DateTimeException("All-day dates have no time");
+                }
+            } else {
+                if (value.time() == null || value.time().isBlank()) throw new DateTimeException("Time required");
+                time = LocalTime.parse(value.time());
+                if (time.getNano() % 1000 != 0) throw new DateTimeException("Use microsecond precision or less");
+            }
+            return new SourceDate(value.year(), value.month(), value.day(), time);
+        } catch (DateTimeException exception) {
+            errors.put(field, allDay ? "Enter a valid date without a time."
+                    : "Enter a valid date and time (up to six fractional second digits).");
+            return null;
+        }
+    }
+
+    private static void validateOffset(SourceDate value, ZoneId zone,
+            String field, Map<String, String> errors) {
+        if (value != null && zone.getRules().getValidOffsets(date(value).atTime(value.getTime())).size() != 1) {
+            errors.put(field, "This time is skipped or repeated by a daylight-saving change. Choose another time.");
+        }
+    }
+
+    private static LocalDate date(SourceDate value) {
+        return LocalDate.of(value.getYear(), value.getMonth(), value.getDay());
+    }
+
+    private static SourceDateDto toDto(SourceDate value) {
+        return value == null ? null : new SourceDateDto(value.getYear(), value.getMonth(), value.getDay(),
+                value.getTime() == null ? null : value.getTime().toString());
+    }
+
+    private static EventResponse toResponse(EventEntity event) {
+        return new EventResponse(event.getId(), event.getCalendar().getId(), event.getTitle(),
+                event.getDescription(), event.getLocation(), event.isAllDay(), event.getTimeZone(),
+                event.getSourceSystem(), toDto(event.getSourceStart()), toDto(event.getSourceEnd()), event.getVersion());
+    }
+
+    public static class InvalidEventException extends RuntimeException {
+        private final Map<String, String> fieldErrors;
+
+        InvalidEventException(Map<String, String> fieldErrors) {
+            super("Check the highlighted event fields.");
+            this.fieldErrors = Map.copyOf(fieldErrors);
+        }
+
+        public Map<String, String> getFieldErrors() { return fieldErrors; }
+    }
+}

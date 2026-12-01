@@ -274,10 +274,9 @@ and exclude soft-deleted calendars. These are persistence methods, not an
 access-control boundary: the upcoming event service must check the caller's
 calendar permissions before using them.
 
-This foundation does not add event endpoints, recurrence storage/generation,
-calendar conversion, or service-level date validation. Those follow in the
-respective API/recurrence/conversion changes. The event table preserves source
-dates rather than converting them to Gregorian database dates.
+The event table preserves source dates rather than converting them to Gregorian
+database dates. Create/read endpoints and service-level validation are documented
+below. Recurrence storage/generation and calendar conversion remain separate work.
 
 Run `./mvnw --batch-mode verify` to exercise event round trips, migrated table
 constraints, deleted-record filtering, and stale-update protection. Tests apply
@@ -299,3 +298,29 @@ Timed dates use the event's time zone and Java's standard DST resolution.
 Event persistence currently has no recurrence rules, so stored recurring series
 cannot yet be expanded. Malayalam conversion returns 422 until its converter is
 implemented. Invalid stored date/time-zone fields also return 422.
+
+## Event create and read API
+
+- `GET /api/v1/calendars/{calendarId}/events` returns active stored event definitions,
+  not expanded occurrences. Owners and active editors/viewers may read them.
+- `GET /api/v1/events/{eventId}` reads one active event after checking calendar access.
+- `POST /api/v1/events` creates an event for an owner or active editor. Returns 201,
+  the event with its initial `version`, and a `Location` header for the single-event URL.
+
+Requests use the task-sheet fields: `calendarId`, `title`, optional `description`
+and `location`, `allDay`, `sourceSystem`, `sourceStart`, optional `sourceEnd`, and
+`timeZone` for timed events. Source dates contain numeric `year`, `month`, `day`,
+and a local `time` string for timed events. The creator always comes from the JWT.
+
+This release creates one-time Gregorian events only. Non-Gregorian source systems
+and non-null recurrence rules receive 400 with field errors rather than being
+silently converted or discarded. Optional end dates are supported. All-day ends
+are exclusive; without an end, occurrence display uses one day. Timed ends must
+follow the start instant. Nonexistent and ambiguous daylight-saving times are
+rejected so a save cannot silently shift the requested local time.
+
+Validation errors return `{code, message, fieldErrors}` with `code: INVALID_EVENT`.
+Missing/invalid authentication returns 401, insufficient calendar permissions 403,
+and missing/deleted calendars or events 404. Pending and removed memberships grant
+no access. Permission checks run again for every request. Update/delete endpoints
+and recurrence remain separate changes.
