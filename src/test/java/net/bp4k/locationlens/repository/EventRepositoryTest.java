@@ -46,10 +46,10 @@ class EventRepositoryTest {
     @BeforeAll
     static void useMigratedEventTable(@Autowired DataSource dataSource) {
         // Existing calendar tables are Hibernate-created in tests. Exercise the
-        // actual V2 SQL for events instead of testing only Hibernate-generated DDL.
+        // actual V4 SQL for events instead of testing only Hibernate-generated DDL.
         new JdbcTemplate(dataSource).execute("DROP TABLE events");
         new ResourceDatabasePopulator(new ClassPathResource(
-                "db/migration/V2__create_event_table.sql")).execute(dataSource);
+                "db/migration/V4__create_event_table.sql")).execute(dataSource);
     }
 
     @Test
