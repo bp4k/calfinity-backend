@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.controller;
 
 import java.time.Instant;
+import java.time.DateTimeException;
 import java.time.ZoneOffset;
 import java.util.Comparator;
 import java.util.List;
@@ -36,7 +37,14 @@ public class OccurrenceController {
             @RequestParam Instant start, @RequestParam Instant end) {
         // Check access before querying event data or disclosing storage availability.
         calendars.getCalendar(jwt.getSubject(), calendarId);
-        if (!start.isBefore(end) || end.isAfter(start.atOffset(ZoneOffset.UTC).plusMonths(12).toInstant())) {
+        boolean validRange;
+        try {
+            validRange = start.isBefore(end)
+                    && !end.isAfter(start.atOffset(ZoneOffset.UTC).plusMonths(12).toInstant());
+        } catch (DateTimeException error) {
+            validRange = false;
+        }
+        if (!validRange) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Start must precede end and the range must not exceed 12 months.");
         }
