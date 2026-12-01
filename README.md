@@ -199,6 +199,71 @@ Errors, checked in this order:
 | 409 | `memberId` is the owner, including the owner removing themselves |
 | 404 | `memberId` has no membership, or it was already removed |
 
+## Recurrence preview
+
+`POST /api/v1/events/recurrence/preview` expands a recurrence rule into its
+occurrences **without saving anything**. Any signed-in user may call it. The
+spec names `/api/events/...`; the `/api/v1` prefix is needed because only
+`/api/v1/**` uses bearer-token authentication.
+
+$${\color{red}\textbf{Only the GREGORIAN calendar system is supported. HIJRI and MALAYALAM get 400 ("not supported yet").}}$$
+
+Example body:
+
+```json
+{
+  "allDay": false,
+  "timeZone": "Asia/Kolkata",
+  "sourceSystem": "GREGORIAN",
+  "sourceStart": {"year": 2025, "month": 6, "day": 2, "time": "10:00"},
+  "sourceEnd":   {"year": 2025, "month": 6, "day": 2, "time": "11:30"},
+  "recurrence": {
+    "frequency": "SELECTED_DAYS",
+    "interval": 1,
+    "daysOfWeek": ["MONDAY", "WEDNESDAY"],
+    "occurrenceCount": 10,
+    "endDate": null
+  }
+}
+```
+
+**`sourceStart` and `sourceEnd` are the start and end of the first occurrence,
+not of the recurrence.** Every occurrence lasts as long as the first: the same
+local clock time for timed events (10:00 to 11:30 above), and the same number
+of days for all-day events. The recurrence ends at `recurrence.occurrenceCount`
+or `recurrence.endDate` (inclusive), whichever comes first, and at least one of
+them is required. A null `recurrence` gives a single occurrence.
+
+| Frequency | Repeats |
+| --- | --- |
+| `DAILY` | every `interval` days |
+| `WEEKLY` | on `sourceStart`'s weekday, every `interval` weeks |
+| `SELECTED_DAYS` | on each day in `daysOfWeek` (required, and must include `sourceStart`'s weekday), every `interval` weeks; weeks run Monday to Sunday |
+| `MONTHLY` | on `sourceStart`'s day of the month, every `interval` months |
+
+`daysOfWeek` is only allowed with `SELECTED_DAYS`. The first occurrence is
+always `sourceStart` itself.
+
+$${\color{red}\textbf{MONTHLY: a month without the start's day (for example, the 31st in April) is skipped, and does not count towards occurrenceCount.}}$$
+
+$${\color{red}\textbf{All-day occurrences run from 00:00:00 to 23:59:59 on their last day (in timeZone), not to midnight the next day.}}$$
+
+`time` is `HH:mm` or `HH:mm:ss` (24-hour), required for timed events and
+ignored for all-day events and for `endDate`. Timed occurrences keep their
+local time across daylight-saving changes. A local time that does not exist
+because of daylight saving is moved forward (02:30 becomes 03:30). In every
+response, `eventId`, `calendarId`, `title`, `description` and `location` are
+`null`, because nothing is saved.
+
+All errors are **400**: missing fields, an unsupported calendar system, an
+unknown time zone, an impossible date, a bad or missing time, an end before
+its start, an invalid rule, a rule with no end, or too many occurrences.
+
+The most occurrences one preview may produce is set by
+`net.bp4k.locationlens.recurrence.max-occurrences` in `application.properties`,
+read from the `RECURRENCE_MAX_OCCURRENCES` environment variable (default
+**500**). A rule that would produce more is rejected with 400.
+
 ## Calendar persistence
 
 Calendar persistence uses Spring Data JPA with PostgreSQL, a straightforward
