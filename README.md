@@ -263,7 +263,7 @@ now run the app
 
 ## Event persistence foundation
 
-Flyway migration `V2__create_event_table.sql` adds events linked to existing
+Flyway migration `V4__create_event_table.sql` adds events linked to existing
 calendars. `EventEntity` stores original calendar-system date/time fields,
 optional end dates, all-day status, a time-zone ID for timed events, creator,
 creation/update timestamps, and a JPA-managed version for optimistic locking.
