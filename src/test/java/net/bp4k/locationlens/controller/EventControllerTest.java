@@ -237,4 +237,145 @@ class EventControllerTest {
                 .contentType(MediaType.APPLICATION_JSON).content("{"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EVENT"));
     }
+
+    @Test
+    void updatesEventAndOccurrencesWithoutChangingCreatorOrIdentity() throws Exception {
+        JsonNode saved = create("owner", input());
+        String id = saved.get("id").asText();
+        var createdAt = events.findById(id).orElseThrow().getCreatedAt();
+        var request = input();
+        request.put("version", saved.get("version").asLong());
+        request.put("title", " Updated meeting ");
+        request.put("createdByUserId", "spoofed");
+        request.put("sourceStart", Map.of("year", 2026, "month", 11, "day", 30, "time", "11:00:30.123456"));
+        request.remove("sourceEnd");
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id))
+                .andExpect(jsonPath("$.title").value("Updated meeting"))
+                .andExpect(jsonPath("$.version").value(1)).andExpect(jsonPath("$.sourceEnd").isEmpty());
+        var persisted = events.findById(id).orElseThrow();
+        assertEquals("owner", persisted.getCreatedByUserId());
+        assertEquals(createdAt, persisted.getCreatedAt());
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2026-11-30T00:00:00Z").param("end", "2026-12-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].title").value("Updated meeting"))
+                .andExpect(jsonPath("$[0].gregorianStart").value("2026-11-30T16:00:30.123456Z"));
+        mvc.perform(get("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OWNER,200", "EDITOR,200", "VIEWER,403", "PENDING,403", "REMOVED,403", "STRANGER,403"})
+    void updateChecksCurrentMembershipAndRejectedUpdatesLeaveStorageUnchanged(String role, int status) throws Exception {
+        JsonNode saved = create("owner", input());
+        if (!role.equals("OWNER") && !role.equals("STRANGER")) {
+            var membership = new CalendarMembershipEntity(calendar, "member",
+                    role.equals("EDITOR") ? CalendarRole.EDITOR : CalendarRole.VIEWER,
+                    role.equals("PENDING") ? MembershipStatus.PENDING : MembershipStatus.ACTIVE);
+            if (role.equals("REMOVED")) membership.setDeletedAt(Instant.now());
+            memberships.saveAndFlush(membership);
+        }
+        var request = input();
+        request.put("version", 0);
+        request.put("title", "Edited");
+        String id = saved.get("id").asText();
+        mvc.perform(put("/api/v1/events/" + id)
+                .with(jwt().jwt(token -> token.subject(role.equals("OWNER") ? "owner" : "member")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().is(status));
+        var stored = events.findById(id).orElseThrow();
+        assertEquals(status == 200 ? "Edited" : "Team meeting", stored.getTitle());
+        assertEquals(status == 200 ? 1 : 0, stored.getVersion());
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidFields")
+    void updateReusesValidationWithoutPersistingInvalidChanges(String field, Object value) throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        var request = input();
+        request.put("version", 0);
+        request.put(field, value);
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors." + field).exists());
+        assertEquals("Team meeting", events.findById(id).orElseThrow().getTitle());
+        assertEquals(0, events.findById(id).orElseThrow().getVersion());
+    }
+
+    @Test
+    void rejectsStaleVersionAndRequiresExplicitVersion() throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        var request = input();
+        for (Object version : new Object[] {null, -1}) {
+            request.put("version", version);
+            mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                    .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.version").exists());
+        }
+        request.put("version", 0);
+        request.put("title", "First editor wins");
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+        request.put("title", "Stale draft");
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EVENT_CONFLICT"));
+        assertEquals("First editor wins", events.findById(id).orElseThrow().getTitle());
+        assertEquals(1, events.findById(id).orElseThrow().getVersion());
+    }
+
+    @Test
+    void updatesToAllDayAndClearsOptionalFields() throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        var request = input();
+        request.put("version", 0);
+        request.put("allDay", true);
+        request.put("sourceStart", Map.of("year", 2026, "month", 11, "day", 30));
+        request.put("sourceEnd", Map.of("year", 2026, "month", 12, "day", 2));
+        request.remove("description");
+        request.remove("location");
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.allDay").value(true))
+                .andExpect(jsonPath("$.timeZone").isEmpty()).andExpect(jsonPath("$.description").isEmpty())
+                .andExpect(jsonPath("$.location").isEmpty()).andExpect(jsonPath("$.sourceEnd.day").value(2));
+    }
+
+    @Test
+    void updateRejectsMissingDeletedEventsDeletedCalendarsAndCalendarMoves() throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        var request = input();
+        request.put("version", 0);
+        mvc.perform(put("/api/v1/events/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request))).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/v1/events/missing").with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+        request.put("calendarId", "other-calendar");
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.calendarId").exists());
+        request.put("calendarId", calendar.getId());
+        var stored = events.findById(id).orElseThrow();
+        stored.setSourceSystem(net.bp4k.locationlens.enums.CalendarSystem.HIJRI);
+        events.saveAndFlush(stored);
+        request.put("version", stored.getVersion());
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.sourceSystem").exists());
+        stored.setStatus(EventStatus.DELETED);
+        events.saveAndFlush(stored);
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+        String activeId = create("owner", input()).get("id").asText();
+        calendar.setDeletedAt(Instant.now());
+        calendars.saveAndFlush(calendar);
+        mvc.perform(put("/api/v1/events/" + activeId).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+    }
 }

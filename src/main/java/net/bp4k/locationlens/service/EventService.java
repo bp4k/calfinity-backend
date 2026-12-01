@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import net.bp4k.locationlens.dto.CreateEventRequest;
 import net.bp4k.locationlens.dto.EventResponse;
 import net.bp4k.locationlens.dto.SourceDateDto;
+import net.bp4k.locationlens.dto.UpdateEventRequest;
 import net.bp4k.locationlens.entity.EventEntity;
 import net.bp4k.locationlens.entity.SourceDate;
 import net.bp4k.locationlens.enums.CalendarRole;
@@ -48,15 +49,50 @@ public class EventService {
 
     @Transactional(readOnly = true)
     public EventResponse getEvent(String userId, String eventId) {
-        EventEntity event = events.findByIdAndStatusAndCalendar_DeletedAtIsNull(
-                eventId, EventStatus.ACTIVE).orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Event not found"));
+        EventEntity event = activeEvent(eventId);
         permissions.requireRole(userId, event.getCalendar().getId(), CalendarRole.VIEWER);
         return toResponse(event);
     }
 
     @Transactional
     public EventResponse createEvent(String userId, CreateEventRequest request) {
+        return toResponse(events.saveAndFlush(validatedEvent(userId, request)));
+    }
+
+    @Transactional
+    public EventResponse updateEvent(String userId, String eventId, UpdateEventRequest request) {
+        EventEntity event = activeEvent(eventId);
+        permissions.requireRole(userId, event.getCalendar().getId(), CalendarRole.EDITOR);
+        if (request == null || request.version() == null || request.version() < 0) {
+            throw new InvalidEventException(Map.of("version", "Provide the event version."));
+        }
+        if (request.version() != event.getVersion()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Event changed. Reload it before editing again.");
+        }
+        if (!event.getCalendar().getId().equals(request.calendarId())) {
+            throw new InvalidEventException(Map.of("calendarId", "Keep the event in its current calendar."));
+        }
+        if (event.getSourceSystem() != CalendarSystem.GREGORIAN) {
+            throw new InvalidEventException(Map.of("sourceSystem", "Only Gregorian events can be edited yet."));
+        }
+        EventEntity updated = validatedEvent(userId, request.eventFields());
+        event.setTitle(updated.getTitle());
+        event.setDescription(updated.getDescription());
+        event.setLocation(updated.getLocation());
+        event.setAllDay(updated.isAllDay());
+        event.setTimeZone(updated.getTimeZone());
+        event.setSourceStart(updated.getSourceStart());
+        event.setSourceEnd(updated.getSourceEnd());
+        // Flush here so concurrent updates are reported as conflicts, never successful saves.
+        return toResponse(events.saveAndFlush(event));
+    }
+
+    private EventEntity activeEvent(String eventId) {
+        return events.findByIdAndStatusAndCalendar_DeletedAtIsNull(eventId, EventStatus.ACTIVE)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Event not found"));
+    }
+
+    private EventEntity validatedEvent(String userId, CreateEventRequest request) {
         if (request == null || request.calendarId() == null || request.calendarId().isBlank()) {
             throw new InvalidEventException(Map.of("calendarId", "Choose a calendar."));
         }
@@ -73,10 +109,10 @@ public class EventService {
         }
         if (request.allDay() == null) errors.put("allDay", "Specify whether the event is all-day.");
         if (request.sourceSystem() != CalendarSystem.GREGORIAN) {
-            errors.put("sourceSystem", "Event creation currently supports Gregorian dates only.");
+            errors.put("sourceSystem", "Event saving currently supports Gregorian dates only.");
         }
         if (request.recurrence() != null) {
-            errors.put("recurrence", "Recurring event creation is not available yet.");
+            errors.put("recurrence", "Recurring event saving is not available yet.");
         }
         boolean allDay = Boolean.TRUE.equals(request.allDay());
         SourceDate start = validateDate(request.sourceStart(), allDay, "sourceStart", errors);
@@ -113,7 +149,7 @@ public class EventService {
                 allDay ? null : zone.getId(), CalendarSystem.GREGORIAN, start, end);
         event.setDescription(request.description());
         event.setLocation(location);
-        return toResponse(events.saveAndFlush(event));
+        return event;
     }
 
     private static SourceDate validateDate(SourceDateDto value, boolean allDay,

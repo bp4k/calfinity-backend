@@ -387,8 +387,17 @@ rejected so a save cannot silently shift the requested local time.
 Validation errors return `{code, message, fieldErrors}` with `code: INVALID_EVENT`.
 Missing/invalid authentication returns 401, insufficient calendar permissions 403,
 and missing/deleted calendars or events 404. Pending and removed memberships grant
-no access. Permission checks run again for every request. Update/delete endpoints
-and recurrence remain separate changes.
+no access. Permission checks run again for every request. Deletion and recurrence
+remain separate changes.
+
+`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing one-time
+Gregorian event. Supply the same event fields as creation plus the current
+`version` returned by reads. Owners and active editors may update; viewers may not.
+The event stays in its current calendar, and its ID, creator, and creation timestamp
+are preserved. Timed/all-day validation is shared with creation. Missing/negative
+versions return 400; stale versions and concurrent writes return 409 with
+`code: EVENT_CONFLICT`. Reload the event before retrying a stale edit. Deleted
+events/calendars return 404. Existing non-Gregorian events cannot be edited yet.
 
 ## Calendar publishing groundwork for CalDAV
 

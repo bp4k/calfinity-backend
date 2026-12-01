@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -19,6 +21,7 @@ import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import net.bp4k.locationlens.dto.CreateEventRequest;
 import net.bp4k.locationlens.dto.EventResponse;
+import net.bp4k.locationlens.dto.UpdateEventRequest;
 import net.bp4k.locationlens.service.EventService;
 
 @RestController
@@ -47,6 +50,18 @@ public class EventController {
         return ResponseEntity.created(location).body(event);
     }
 
+    @PutMapping("/events/{eventId}")
+    public EventResponse updateEvent(@AuthenticationPrincipal Jwt jwt, @PathVariable String eventId,
+            @RequestBody UpdateEventRequest request) {
+        return events.updateEvent(jwt.getSubject(), eventId, request);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<Map<String, String>> concurrentUpdate(OptimisticLockingFailureException error) {
+        return ResponseEntity.status(409).body(Map.of("code", "EVENT_CONFLICT",
+                "message", "Event changed. Reload it before editing again."));
+    }
+
     @ExceptionHandler(EventService.InvalidEventException.class)
     public ResponseEntity<Map<String, Object>> invalidEvent(EventService.InvalidEventException error) {
         return ResponseEntity.badRequest().body(Map.of("code", "INVALID_EVENT", "message", error.getMessage(),
@@ -62,6 +77,7 @@ public class EventController {
     public ResponseEntity<Map<String, String>> statusError(ResponseStatusException error) {
         String code = switch (error.getStatusCode().value()) {
             case 403 -> "EVENT_ACCESS_DENIED";
+            case 409 -> "EVENT_CONFLICT";
             case 404 -> "Event not found".equals(error.getReason()) ? "EVENT_NOT_FOUND" : "CALENDAR_NOT_FOUND";
             default -> "REQUEST_FAILED";
         };
