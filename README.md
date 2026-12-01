@@ -325,3 +325,81 @@ now run the app
 ```
 ./mvnw spring:run
 ```
+
+## Event persistence foundation
+
+Flyway migration `V4__create_event_table.sql` adds events linked to existing
+calendars. `EventEntity` stores original calendar-system date/time fields,
+optional end dates, all-day status, a time-zone ID for timed events, creator,
+creation/update timestamps, and a JPA-managed version for optimistic locking.
+`ACTIVE` and `DELETED` distinguish live records from soft-deleted events.
+
+`EventRepository` provides calendar-scoped queries that filter by event status
+and exclude soft-deleted calendars. These are persistence methods, not an
+access-control boundary: the upcoming event service must check the caller's
+calendar permissions before using them.
+
+The event table preserves source dates rather than converting them to Gregorian
+database dates. Create/read endpoints and service-level validation are documented
+below. Recurrence storage/generation and calendar conversion remain separate work.
+
+Run `./mvnw --batch-mode verify` to exercise event round trips, migrated table
+constraints, deleted-record filtering, and stale-update protection. Tests apply
+the event migration to H2 in PostgreSQL mode; a real PostgreSQL migration run
+is still needed before production rollout.
+## Calendar occurrence display API
+
+GET /api/v1/calendars/{calendarId}/occurrences?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z
+requires a bearer token and calendar access. The positive range is limited to 12
+calendar months in UTC. Start is inclusive and end exclusive. Results are ordered
+by start and event ID and include events overlapping either range boundary.
+
+StoredEventOccurrenceSource reads active events from EventRepository. Gregorian
+and Umm al-Qura Hijri source dates are converted for display while preserving the
+source fields. All-day ends are exclusive UTC-midnight dates; a missing end defaults
+to the next day. A timed event without an end is a point event at its start instant.
+Timed dates use the event's time zone and Java's standard DST resolution.
+
+Event persistence currently has no recurrence rules, so stored recurring series
+cannot yet be expanded. Malayalam conversion returns 422 until its converter is
+implemented. Invalid stored date/time-zone fields also return 422.
+
+## Event create and read API
+
+- `GET /api/v1/calendars/{calendarId}/events` returns active stored event definitions,
+  not expanded occurrences. Owners and active editors/viewers may read them.
+- `GET /api/v1/events/{eventId}` reads one active event after checking calendar access.
+- `POST /api/v1/events` creates an event for an owner or active editor. Returns 201,
+  the event with its initial `version`, and a `Location` header for the single-event URL.
+
+Requests use the task-sheet fields: `calendarId`, `title`, optional `description`
+and `location`, `allDay`, `sourceSystem`, `sourceStart`, optional `sourceEnd`, and
+`timeZone` for timed events. Source dates contain numeric `year`, `month`, `day`,
+and a local `time` string for timed events. The creator always comes from the JWT.
+
+This release creates one-time Gregorian events only. Non-Gregorian source systems
+and non-null recurrence rules receive 400 with field errors rather than being
+silently converted or discarded. Optional end dates are supported. All-day ends
+are exclusive; without an end, occurrence display uses one day. Timed ends must
+follow the start instant. Nonexistent and ambiguous daylight-saving times are
+rejected so a save cannot silently shift the requested local time.
+
+Validation errors return `{code, message, fieldErrors}` with `code: INVALID_EVENT`.
+Missing/invalid authentication returns 401, insufficient calendar permissions 403,
+and missing/deleted calendars or events 404. Pending and removed memberships grant
+no access. Permission checks run again for every request. Update/delete endpoints
+and recurrence remain separate changes.
+
+## Calendar publishing groundwork for CalDAV
+
+GET /api/v1/calendars/{calendarId}/calendar.ics?start=2026-12-01T00:00:00Z&end=2027-01-01T00:00:00Z
+exports the requested range as UTF-8 text/calendar. It uses the same bearer
+authentication, calendar permissions, range validation, and event conversion as
+the occurrence endpoint. Responses are private and must not be cached.
+
+Exports use stable event IDs, UTC timed values, date-only all-day values with
+exclusive ends, escaped text, CRLF, and UTF-8-aware 75-octet line folding.
+This first publishing increment supports the current one-time event model.
+CalDAV discovery (PROPFIND/REPORT), subscription creation/revocation, conditional
+synchronization, and external-client interoperability remain to be implemented.
+Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
