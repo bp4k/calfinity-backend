@@ -362,14 +362,12 @@ and exclude soft-deleted calendars. These are persistence methods, not an
 access-control boundary: the upcoming event service must check the caller's
 calendar permissions before using them.
 
-The event table preserves source dates rather than converting them to Gregorian
-database dates. Create/read endpoints and service-level validation are documented
-below. Recurrence storage/generation and calendar conversion remain separate work.
+The event table preserves source dates rather than replacing them with Gregorian
+dates. Create/read endpoints, calendar conversion, and recurrence behavior are
+documented below.
 
 Run `./mvnw --batch-mode verify` to exercise event round trips, migrated table
-constraints, deleted-record filtering, and stale-update protection. Tests apply
-the event migration to H2 in PostgreSQL mode; a real PostgreSQL migration run
-is still needed before production rollout.
+constraints, deleted-record filtering, and stale-update protection.
 ## Calendar occurrence display API
 
 GET /api/v1/calendars/{calendarId}/occurrences?start=2026-11-01T00:00:00Z&end=2026-12-01T00:00:00Z
@@ -377,14 +375,39 @@ requires a bearer token and calendar access. The positive range is limited to 12
 calendar months in UTC. Start is inclusive and end exclusive. Results are ordered
 by start and event ID and include events overlapping either range boundary.
 
-StoredEventOccurrenceSource reads active events from EventRepository. Gregorian
-and Umm al-Qura Hijri source dates are converted for display while preserving the
+StoredEventOccurrenceSource reads active events from EventRepository. Gregorian,
+Umm al-Qura Hijri, and Malayalam source dates are converted for display while preserving the
 source fields. All-day ends are exclusive UTC-midnight dates; a missing end defaults
 to the next day. A timed event without an end is a point event at its start instant.
 Timed dates use the event's time zone and Java's standard DST resolution.
 
-Stored Gregorian recurrence rules are expanded for range reads and exports. Malayalam conversion returns 422 until its converter is
-implemented. Invalid stored date/time-zone fields also return 422.
+Stored Gregorian recurrence rules are expanded for range reads and exports.
+Invalid stored date/time-zone fields return 422.
+
+### Calendar conversion
+
+`CalendarConversionService` selects a Spring-managed `CalendarConverter` strategy
+for `GREGORIAN`, `HIJRI`, or `MALAYALAM`. Conversion preserves the original
+source date and optional local clock time; it does not apply a time zone. The
+event service applies the event zone only after conversion. Unsupported dates and
+years are rejected instead of approximated.
+
+Hijri uses the JDK's `HijrahDate` Umm al-Qura data and its supported range.
+Malayalam uses Time4J 5.9.4's `HinduRule.MALAYALI` variant. The API uses the
+current Kollam year and numbers Chingam as month 1 through Karkidakam as month 12;
+the converter translates these to Time4J's rasi and year numbering. The variant
+uses Time4J's default reference location and algorithm, and can differ by one
+day from printed Kerala almanacs. Its supported range is determined by Time4J.
+For example, the variant maps Kollam 1202 Chingam 1 to 2026-08-18.
+
+Malayalam dates can have day 32. Migration `V7__allow_malayalam_day_32.sql`
+widens the storage checks; each converter still validates the actual calendar
+date. Gregorian event requests retain their existing year range of 1–9999.
+
+`CalendarConversionMcdcTest` covers strategy selection and Malayalam month/year
+boundaries. `EventCalendarConversionMcdcTest` documents and tests independent
+condition pairs for recurrence, date ordering, year limits, and timezone guards;
+short-circuited conditions are identified as masked.
 
 ## Event create and read API
 
@@ -399,8 +422,9 @@ and `location`, `allDay`, `sourceSystem`, `sourceStart`, optional `sourceEnd`, a
 `timeZone` for timed events. Source dates contain numeric `year`, `month`, `day`,
 and a local `time` string for timed events. The creator always comes from the JWT.
 
-This release saves Gregorian events and recurring series. Non-Gregorian source
-systems receive 400 with field errors rather than being silently converted. Optional end dates are supported. All-day ends
+One-time events can use Gregorian, Hijri, or Malayalam source dates. Gregorian
+events also support recurring series; a recurrence on a Hijri or Malayalam event
+returns 400 until source-calendar recurrence is implemented. Optional end dates are supported. All-day ends
 are exclusive; without an end, occurrence display uses one day. Timed ends must
 follow the start instant. Nonexistent and ambiguous daylight-saving times are
 rejected so a save cannot silently shift the requested local time.
@@ -410,13 +434,14 @@ Missing/invalid authentication returns 401, insufficient calendar permissions 40
 and missing/deleted calendars or events 404. Pending and removed memberships grant
 no access. Permission checks run again for every request.
 
-`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing Gregorian event or whole recurring series. Supply the same event fields as creation plus the current
+`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing event or whole Gregorian recurring series. Supply the same event fields as creation plus the current
 `version` returned by reads. Owners and active editors may update; viewers may not.
 The event stays in its current calendar, and its ID, creator, and creation timestamp
 are preserved. Timed/all-day validation is shared with creation. Missing/negative
 versions return 400; stale versions and concurrent writes return 409 with
 `code: EVENT_CONFLICT`. Reload the event before retrying a stale edit. Deleted
-events/calendars return 404. Existing non-Gregorian events cannot be edited yet.
+events/calendars return 404. Editing may change the source system and replaces
+the source dates with those supplied in the request.
 
 `DELETE /api/v1/events/{eventId}` lets an owner or active editor soft-delete an
 event and returns 204 with no body. Viewers, pending/removed members, and strangers
@@ -456,8 +481,8 @@ still requires its existing timeZone/sourceEnd fields, while saves retain option
 ends. Later DST gaps move both timed endpoints forward together; ambiguous later
 starts use Java's earlier offset. The first occurrence still uses event validation.
 
-Migration `V6__add_event_recurrence.sql` adds a nullable JSON-text column. No new
-runtime dependency is needed. **Merge/deploy subscription PR #24's V5 migration
+Migration `V6__add_event_recurrence.sql` adds a nullable JSON-text column.
+**Merge/deploy subscription PR #24's V5 migration
 before this V6 migration**; V5 is already reserved in that open PR. Existing events
 remain one-time. Hijri/Malayalam recurrence remains unsupported, matching preview.
 

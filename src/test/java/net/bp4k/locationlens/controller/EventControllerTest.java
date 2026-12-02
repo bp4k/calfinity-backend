@@ -191,8 +191,7 @@ class EventControllerTest {
         return Stream.of(
                 Arguments.of("title", "   "), Arguments.of("title", "x".repeat(256)),
                 Arguments.of("location", "x".repeat(256)), Arguments.of("calendarId", ""),
-                Arguments.of("allDay", null), Arguments.of("sourceSystem", "HIJRI"),
-                Arguments.of("sourceSystem", "MALAYALAM"), Arguments.of("sourceSystem", null),
+                Arguments.of("allDay", null), Arguments.of("sourceSystem", null),
                 Arguments.of("timeZone", "Not/AZone"), Arguments.of("timeZone", null),
                 Arguments.of("sourceStart", null),
                 Arguments.of("sourceStart", Map.of("year", 2026, "month", 2, "day", 30, "time", "09:00")),
@@ -362,12 +361,6 @@ class EventControllerTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.calendarId").exists());
         request.put("calendarId", calendar.getId());
         var stored = events.findById(id).orElseThrow();
-        stored.setSourceSystem(net.bp4k.locationlens.enums.CalendarSystem.HIJRI);
-        events.saveAndFlush(stored);
-        request.put("version", stored.getVersion());
-        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
-                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.sourceSystem").exists());
         stored.setStatus(EventStatus.DELETED);
         events.saveAndFlush(stored);
         mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))

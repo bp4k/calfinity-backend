@@ -1,7 +1,6 @@
 package net.bp4k.locationlens.service;
 
 import java.time.*;
-import java.time.chrono.HijrahDate;
 import java.util.List;
 import java.time.temporal.ChronoUnit;
 import net.bp4k.locationlens.dto.EventOccurrenceResponse;
@@ -21,10 +20,13 @@ import org.springframework.web.server.ResponseStatusException;
 public class StoredEventOccurrenceSource implements EventOccurrenceSource {
     private final EventRepository events;
     private final RecurrenceService recurrence;
+    private final CalendarConversionService conversion;
 
-    public StoredEventOccurrenceSource(EventRepository events, RecurrenceService recurrence) {
+    public StoredEventOccurrenceSource(EventRepository events, RecurrenceService recurrence,
+            CalendarConversionService conversion) {
         this.events = events;
         this.recurrence = recurrence;
+        this.conversion = conversion;
     }
 
     @Override
@@ -93,11 +95,6 @@ public class StoredEventOccurrenceSource implements EventOccurrenceSource {
     }
 
     private LocalDate date(SourceDate date, CalendarSystem system) {
-        return switch (system) {
-            case GREGORIAN -> LocalDate.of(date.getYear(), date.getMonth(), date.getDay());
-            case HIJRI -> LocalDate.from(HijrahDate.of(date.getYear(), date.getMonth(), date.getDay()));
-            case MALAYALAM -> throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    "Malayalam calendar conversion is not available yet.");
-        };
+        return conversion.toGregorian(date, system).date();
     }
 }
