@@ -360,8 +360,7 @@ source fields. All-day ends are exclusive UTC-midnight dates; a missing end defa
 to the next day. A timed event without an end is a point event at its start instant.
 Timed dates use the event's time zone and Java's standard DST resolution.
 
-Event persistence currently has no recurrence rules, so stored recurring series
-cannot yet be expanded. Malayalam conversion returns 422 until its converter is
+Stored Gregorian recurrence rules are expanded for range reads and exports. Malayalam conversion returns 422 until its converter is
 implemented. Invalid stored date/time-zone fields also return 422.
 
 ## Event create and read API
@@ -377,9 +376,8 @@ and `location`, `allDay`, `sourceSystem`, `sourceStart`, optional `sourceEnd`, a
 `timeZone` for timed events. Source dates contain numeric `year`, `month`, `day`,
 and a local `time` string for timed events. The creator always comes from the JWT.
 
-This release creates one-time Gregorian events only. Non-Gregorian source systems
-and non-null recurrence rules receive 400 with field errors rather than being
-silently converted or discarded. Optional end dates are supported. All-day ends
+This release saves Gregorian events and recurring series. Non-Gregorian source
+systems receive 400 with field errors rather than being silently converted. Optional end dates are supported. All-day ends
 are exclusive; without an end, occurrence display uses one day. Timed ends must
 follow the start instant. Nonexistent and ambiguous daylight-saving times are
 rejected so a save cannot silently shift the requested local time.
@@ -387,11 +385,9 @@ rejected so a save cannot silently shift the requested local time.
 Validation errors return `{code, message, fieldErrors}` with `code: INVALID_EVENT`.
 Missing/invalid authentication returns 401, insufficient calendar permissions 403,
 and missing/deleted calendars or events 404. Pending and removed memberships grant
-no access. Permission checks run again for every request. Recurrence remains
-separate work.
+no access. Permission checks run again for every request.
 
-`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing one-time
-Gregorian event. Supply the same event fields as creation plus the current
+`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing Gregorian event or whole recurring series. Supply the same event fields as creation plus the current
 `version` returned by reads. Owners and active editors may update; viewers may not.
 The event stays in its current calendar, and its ID, creator, and creation timestamp
 are preserved. Timed/all-day validation is shared with creation. Missing/negative
@@ -410,6 +406,37 @@ A stale edit cannot restore it. Concurrent writes use the existing optimistic-lo
 The event controller tests cover test-plan BB-06 (delete then reload) for timed
 and all-day events, including absent occurrences/exports, plus deletion permissions
 and unchanged storage after denied requests.
+
+## Saved recurrence contract
+
+Create/update event requests now accept the existing typed `RecurrenceRuleDto`:
+`frequency` (`DAILY`, `WEEKLY`, `SELECTED_DAYS`, `MONTHLY`), positive `interval`,
+optional `daysOfWeek`, and `occurrenceCount` and/or `endDate`. End dates are
+inclusive; counts include the first occurrence. If both limits are provided, the
+earlier limit wins, matching preview. Selected days must include the start's
+weekday. Monthly rules skip unavailable dates. The existing maximum (500 by
+default) applies to each entire series, not separately to each calendar range.
+Invalid rules return 400 with `fieldErrors.recurrence` before any write.
+
+GET event responses include `recurrence` (null for a one-time event). PUT replaces
+the entire series; omitting/nulling recurrence makes it one-time. DELETE removes
+the whole series. Range reads expand saved rules, preserve source dates and local
+clock times, and filter overlapping occurrences. All instances retain the parent
+`eventId`; use `eventId` plus `gregorianStart` for a frontend occurrence key (the
+current display already does this). Responses also expose `recurring`. ICS exports
+use distinct stable UIDs per recurring source date; one-time UIDs are unchanged.
+
+All-day ends are exclusive UTC-midnight floating dates in both saved occurrences
+and preview. For preview compatibility, equal all-day start/end still previews one
+day; event saves require an explicitly supplied all-day end to be later. Preview
+still requires its existing timeZone/sourceEnd fields, while saves retain optional
+ends. Later DST gaps move both timed endpoints forward together; ambiguous later
+starts use Java's earlier offset. The first occurrence still uses event validation.
+
+Migration `V6__add_event_recurrence.sql` adds a nullable JSON-text column. No new
+runtime dependency is needed. **Merge/deploy subscription PR #24's V5 migration
+before this V6 migration**; V5 is already reserved in that open PR. Existing events
+remain one-time. Hijri/Malayalam recurrence remains unsupported, matching preview.
 
 ## Calendar publishing groundwork for CalDAV
 

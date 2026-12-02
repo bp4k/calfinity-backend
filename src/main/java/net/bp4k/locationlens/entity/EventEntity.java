@@ -5,6 +5,8 @@ import java.time.Instant;
 import jakarta.persistence.AttributeOverride;
 import jakarta.persistence.AttributeOverrides;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
+import net.bp4k.locationlens.dto.RecurrenceRuleDto;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -79,6 +81,10 @@ public class EventEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     private EventStatus status = EventStatus.ACTIVE;
+
+    @Convert(converter = RecurrenceRuleConverter.class)
+    @Column(columnDefinition = "text")
+    private RecurrenceRuleDto recurrence;
 
     @Version
     @Column(nullable = false)
@@ -206,6 +212,10 @@ public class EventEntity {
     public void setStatus(EventStatus status) {
         this.status = status;
     }
+
+    public RecurrenceRuleDto getRecurrence() { return recurrence; }
+
+    public void setRecurrence(RecurrenceRuleDto recurrence) { this.recurrence = recurrence; }
 
     public long getVersion() {
         return version;

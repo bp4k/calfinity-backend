@@ -49,7 +49,8 @@ class EventRepositoryTest {
         // actual V4 SQL for events instead of testing only Hibernate-generated DDL.
         new JdbcTemplate(dataSource).execute("DROP TABLE events");
         new ResourceDatabasePopulator(new ClassPathResource(
-                "db/migration/V4__create_event_table.sql")).execute(dataSource);
+                "db/migration/V4__create_event_table.sql"), new ClassPathResource(
+                "db/migration/V6__add_event_recurrence.sql")).execute(dataSource);
     }
 
     @Test

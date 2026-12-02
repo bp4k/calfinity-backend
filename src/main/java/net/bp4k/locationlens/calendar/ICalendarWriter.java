@@ -22,7 +22,9 @@ public final class ICalendarWriter {
         line(output, "CALSCALE:GREGORIAN");
         for (EventOccurrenceResponse event : events) {
             line(output, "BEGIN:VEVENT");
-            line(output, "UID:" + escape(event.eventId()) + "@calfinity");
+            String instance = event.recurring() ? "-" + event.sourceDate().year() + "-"
+                    + event.sourceDate().month() + "-" + event.sourceDate().day() : "";
+            line(output, "UID:" + escape(event.eventId()) + instance + "@calfinity");
             line(output, "DTSTAMP:" + UTC.format(generatedAt));
             String parameter = event.allDay() ? ";VALUE=DATE:" : ":";
             DateTimeFormatter formatter = event.allDay() ? DATE : UTC;
