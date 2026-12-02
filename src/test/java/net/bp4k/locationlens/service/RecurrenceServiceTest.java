@@ -266,11 +266,11 @@ class RecurrenceServiceTest {
 
     // V28
     @Test
-    void singleAllDayOccurrenceEndsAt235959() {
+    void singleAllDayOccurrenceUsesFloatingDatesAndExclusiveEnd() {
         EventOccurrenceResponse only = preview(allDay("Asia/Kolkata",
                 on(2025, 6, 2), on(2025, 6, 2), null)).get(0);
-        assertEquals(Instant.parse("2025-06-01T18:30:00Z"), only.gregorianStart());
-        assertEquals(Instant.parse("2025-06-02T18:29:59Z"), only.gregorianEnd());
+        assertEquals(Instant.parse("2025-06-02T00:00:00Z"), only.gregorianStart());
+        assertEquals(Instant.parse("2025-06-03T00:00:00Z"), only.gregorianEnd());
         assertTrue(only.allDay());
     }
 
@@ -284,9 +284,9 @@ class RecurrenceServiceTest {
                         Instant.parse("2025-03-08T00:00:00Z"),
                         Instant.parse("2025-03-15T00:00:00Z")),
                 occurrences.stream().map(EventOccurrenceResponse::gregorianStart).toList());
-        assertEquals(List.of(Instant.parse("2025-03-03T23:59:59Z"),
-                        Instant.parse("2025-03-10T23:59:59Z"),
-                        Instant.parse("2025-03-17T23:59:59Z")),
+        assertEquals(List.of(Instant.parse("2025-03-03T00:00:00Z"),
+                        Instant.parse("2025-03-10T00:00:00Z"),
+                        Instant.parse("2025-03-17T00:00:00Z")),
                 occurrences.stream().map(EventOccurrenceResponse::gregorianEnd).toList());
     }
 
@@ -328,11 +328,12 @@ class RecurrenceServiceTest {
 
     // V33
     @Test
-    void nonexistentLocalTimeMovesForward() {
+    void nonexistentLocalTimeMovesBothEndpointsForward() {
         EventOccurrenceResponse only = preview(timed("America/New_York",
                 at(2025, 3, 9, "02:30"), at(2025, 3, 9, "04:00"), null)).get(0);
         assertEquals(Instant.parse("2025-03-09T07:30:00Z"), only.gregorianStart());
-        assertEquals(Instant.parse("2025-03-09T08:00:00Z"), only.gregorianEnd());
+        // Keep the requested 90-minute local duration after moving the start out of the gap.
+        assertEquals(Instant.parse("2025-03-09T09:00:00Z"), only.gregorianEnd());
     }
 
     // V34
@@ -355,7 +356,7 @@ class RecurrenceServiceTest {
         EventOccurrenceResponse only = preview(allDay(UTC,
                 at(2025, 6, 2, "15:00"), at(2025, 6, 2, "nonsense"), null)).get(0);
         assertEquals(Instant.parse("2025-06-02T00:00:00Z"), only.gregorianStart());
-        assertEquals(Instant.parse("2025-06-02T23:59:59Z"), only.gregorianEnd());
+        assertEquals(Instant.parse("2025-06-03T00:00:00Z"), only.gregorianEnd());
         assertNull(only.sourceDate().time());
     }
 
@@ -383,5 +384,14 @@ class RecurrenceServiceTest {
         assertEquals(List.of(at(2025, 1, 31, "10:00"), at(2025, 3, 31, "10:00"),
                         at(2025, 5, 31, "10:00")),
                 occurrences.stream().map(EventOccurrenceResponse::sourceDate).toList());
+    }
+
+    @Test
+    void rejectsNullSelectedWeekdays() {
+        var days = new java.util.HashSet<java.time.DayOfWeek>();
+        days.add(java.time.DayOfWeek.MONDAY);
+        days.add(null);
+        assertBadRequest(timed(UTC, at(2025, 6, 2, "10:00"), at(2025, 6, 2, "11:00"),
+                rule(RecurrenceFrequency.SELECTED_DAYS, 1, days, 2, null)));
     }
 }

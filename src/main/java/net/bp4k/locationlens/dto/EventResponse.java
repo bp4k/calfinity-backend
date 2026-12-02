@@ -6,5 +6,5 @@ public record EventResponse(
         String id, String calendarId, String title, String description,
         String location, boolean allDay, String timeZone,
         CalendarSystem sourceSystem, SourceDateDto sourceStart,
-        SourceDateDto sourceEnd, long version) {
+        SourceDateDto sourceEnd, RecurrenceRuleDto recurrence, long version) {
 }

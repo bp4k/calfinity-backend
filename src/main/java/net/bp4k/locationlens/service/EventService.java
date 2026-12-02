@@ -28,12 +28,14 @@ import net.bp4k.locationlens.repository.EventRepository;
 @Service
 public class EventService {
     private final EventRepository events;
+    private final RecurrenceService recurrence;
     private final CalendarRepository calendars;
     private final CalendarPermissionService permissions;
 
     public EventService(EventRepository events, CalendarRepository calendars,
-            CalendarPermissionService permissions) {
+            CalendarPermissionService permissions, RecurrenceService recurrence) {
         this.events = events;
+        this.recurrence = recurrence;
         this.calendars = calendars;
         this.permissions = permissions;
     }
@@ -83,6 +85,7 @@ public class EventService {
         event.setTimeZone(updated.getTimeZone());
         event.setSourceStart(updated.getSourceStart());
         event.setSourceEnd(updated.getSourceEnd());
+        event.setRecurrence(updated.getRecurrence());
         // Flush here so concurrent updates are reported as conflicts, never successful saves.
         return toResponse(events.saveAndFlush(event));
     }
@@ -119,9 +122,6 @@ public class EventService {
         if (request.sourceSystem() != CalendarSystem.GREGORIAN) {
             errors.put("sourceSystem", "Event saving currently supports Gregorian dates only.");
         }
-        if (request.recurrence() != null) {
-            errors.put("recurrence", "Recurring event saving is not available yet.");
-        }
         boolean allDay = Boolean.TRUE.equals(request.allDay());
         SourceDate start = validateDate(request.sourceStart(), allDay, "sourceStart", errors);
         SourceDate end = request.sourceEnd() == null ? null
@@ -151,10 +151,19 @@ public class EventService {
             }
         }
         if (!errors.isEmpty()) throw new InvalidEventException(errors);
+        if (request.recurrence() != null) {
+            try {
+                var dates = recurrence.expandDates(date(start), request.recurrence());
+                if (dates.getLast().getYear() > 9999) throw new DateTimeException("Year out of range");
+            } catch (ResponseStatusException | DateTimeException exception) {
+                throw new InvalidEventException(Map.of("recurrence", "Invalid recurrence: " + exception.getMessage()));
+            }
+        }
         var calendar = calendars.findByIdAndDeletedAtIsNull(request.calendarId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Calendar not found"));
         EventEntity event = new EventEntity(calendar, userId, title, allDay,
                 allDay ? null : zone.getId(), CalendarSystem.GREGORIAN, start, end);
+        event.setRecurrence(request.recurrence());
         event.setDescription(request.description());
         event.setLocation(location);
         return event;
@@ -206,7 +215,7 @@ public class EventService {
     private static EventResponse toResponse(EventEntity event) {
         return new EventResponse(event.getId(), event.getCalendar().getId(), event.getTitle(),
                 event.getDescription(), event.getLocation(), event.isAllDay(), event.getTimeZone(),
-                event.getSourceSystem(), toDto(event.getSourceStart()), toDto(event.getSourceEnd()), event.getVersion());
+                event.getSourceSystem(), toDto(event.getSourceStart()), toDto(event.getSourceEnd()), event.getRecurrence(), event.getVersion());
     }
 
     public static class InvalidEventException extends RuntimeException {

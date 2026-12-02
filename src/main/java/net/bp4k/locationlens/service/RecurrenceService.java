@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
@@ -29,7 +30,7 @@ import net.bp4k.locationlens.enums.CalendarSystem;
 import net.bp4k.locationlens.enums.RecurrenceFrequency;
 
 /**
- * Recurrence processing. So far it only previews a rule; nothing is saved.
+ * Recurrence processing shared by preview, saved-event validation, and display.
  * This class deliberately depends on no repository, so a preview cannot
  * write anything.
  *
@@ -40,8 +41,6 @@ import net.bp4k.locationlens.enums.RecurrenceFrequency;
 @Service
 public class RecurrenceService {
 
-    /** All-day occurrences end at 23:59:59, not at midnight the next day. */
-    private static final LocalTime LAST_SECOND_OF_DAY = LocalTime.of(23, 59, 59);
     /** HH:mm or HH:mm:ss, 24-hour. */
     private static final DateTimeFormatter TIME =
             DateTimeFormatter.ofPattern("HH:mm[:ss]");
@@ -71,8 +70,8 @@ public class RecurrenceService {
      * of days for all-day events. Timed occurrences keep their local start
      * time across daylight-saving changes. A local time that does not exist
      * because of daylight saving is moved forward to the first valid time.
-     * All-day occurrences run from 00:00:00 on their first day to 23:59:59
-     * on their last day, in {@code timeZone}.
+     * All-day occurrences use floating UTC-midnight dates with an exclusive end,
+     * matching persisted events. An equal start/end previews one day.
      *
      * <p>The event fields that only a saved event has ({@code eventId},
      * {@code calendarId}, {@code title}, {@code description},
@@ -147,7 +146,7 @@ public class RecurrenceService {
             throw badRequest("sourceEnd must not be before sourceStart");
         }
 
-        List<LocalDate> dates = expand(startDate, request.recurrence());
+        List<LocalDate> dates = expandDates(startDate, request.recurrence());
 
         List<EventOccurrenceResponse> occurrences = new ArrayList<>();
         for (LocalDate date : dates) {
@@ -165,7 +164,7 @@ public class RecurrenceService {
      * checks here mirror GregorianRecurrence's own argument checks, so that
      * a client error is reported as 400 rather than reaching that class.
      */
-    private List<LocalDate> expand(LocalDate start, RecurrenceRuleDto rule) {
+    public List<LocalDate> expandDates(LocalDate start, RecurrenceRuleDto rule) {
         // RS8: rule == null (single condition)
         if (rule == null) {
             return List.of(start);
@@ -186,6 +185,9 @@ public class RecurrenceService {
         Set<DayOfWeek> days = rule.daysOfWeek();
         // RS12: A = days != null, B = !days.isEmpty()
         boolean hasDays = days != null && !days.isEmpty();
+        if (hasDays && days.stream().anyMatch(java.util.Objects::isNull)) {
+            throw badRequest("daysOfWeek cannot contain null");
+        }
         // RS13: frequency == SELECTED_DAYS (single condition)
         if (rule.frequency() == RecurrenceFrequency.SELECTED_DAYS) {
             // RS14: A = !hasDays, B = !days.contains(start's weekday)
@@ -226,15 +228,14 @@ public class RecurrenceService {
     }
 
     /**
-     * All-day: 00:00:00 on the occurrence's first day to 23:59:59 on its last
-     * day in the event's zone. It spans as many days as the first occurrence.
+     * All-day: floating UTC-midnight dates with an exclusive end.
+     * It spans as many days as the first occurrence, with a minimum of one day.
      */
     private static EventOccurrenceResponse allDayOccurrence(LocalDate date,
             LocalDate firstStart, LocalDate firstEnd, ZoneId zone) {
-        long extraDays = ChronoUnit.DAYS.between(firstStart, firstEnd);
-        Instant start = date.atStartOfDay(zone).toInstant();
-        Instant end = date.plusDays(extraDays).atTime(LAST_SECOND_OF_DAY)
-                .atZone(zone).toInstant();
+        long days = Math.max(1, ChronoUnit.DAYS.between(firstStart, firstEnd));
+        Instant start = date.atStartOfDay(ZoneOffset.UTC).toInstant();
+        Instant end = date.plusDays(days).atStartOfDay(ZoneOffset.UTC).toInstant();
         return occurrence(start, end, true, new SourceDateDto(
                 date.getYear(), date.getMonthValue(), date.getDayOfMonth(), null));
     }
@@ -250,7 +251,9 @@ public class RecurrenceService {
         LocalDateTime localStart = date.atTime(firstStart.toLocalTime());
         LocalDateTime localEnd =
                 localStart.plus(Duration.between(firstStart, firstEnd));
-        return occurrence(localStart.atZone(zone).toInstant(),
+        var zonedStart = localStart.atZone(zone);
+        localEnd = localEnd.plus(Duration.between(localStart, zonedStart.toLocalDateTime()));
+        return occurrence(zonedStart.toInstant(),
                 localEnd.atZone(zone).toInstant(), false, new SourceDateDto(
                         date.getYear(), date.getMonthValue(),
                         date.getDayOfMonth(), time));

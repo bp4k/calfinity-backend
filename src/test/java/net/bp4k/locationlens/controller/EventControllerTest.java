@@ -458,4 +458,213 @@ class EventControllerTest {
                 .andExpect(status().isNotFound());
         assertEquals(EventStatus.ACTIVE, events.findById(id).orElseThrow().getStatus());
     }
+
+    // BB-10 / WB-05: the recurrence end date is inclusive; count starts at the series origin.
+    @Test
+    void savesWeeklySeriesAndExpandsOnlyOccurrencesIntersectingTheRequestedRange() throws Exception {
+        var request = recurringInput("WEEKLY", Map.of("endDate", Map.of("year", 2027, "month", 4, "day", 19)));
+        String id = create("owner", request).get("id").asText();
+        entityManager.clear();
+        mvc.perform(get("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recurrence.frequency").value("WEEKLY"))
+                .andExpect(jsonPath("$.recurrence.endDate.day").value(19));
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/events")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].recurrence.interval").value(1));
+        var response = mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-05T00:00:00Z").param("end", "2027-04-27T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].eventId").value(id)).andExpect(jsonPath("$[0].recurring").value(true))
+                .andExpect(jsonPath("$[2].sourceDate.day").value(19)).andReturn();
+        assertEquals("2027-04-12T09:00:00Z", mapper.readTree(response.getResponse().getContentAsString()).get(1).get("gregorianStart").asText());
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-19T09:30:00Z").param("end", "2027-04-20T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].gregorianStart").value("2027-04-19T09:00:00Z"));
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-20T00:00:00Z").param("end", "2027-04-27T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    private Map<String, Object> recurringInput(String frequency, Map<String, Object> termination) {
+        var request = input();
+        request.put("timeZone", "UTC");
+        request.put("sourceStart", Map.of("year", 2027, "month", 4, "day", 5, "time", "09:00"));
+        request.put("sourceEnd", Map.of("year", 2027, "month", 4, "day", 5, "time", "10:00"));
+        var rule = new LinkedHashMap<String, Object>(termination);
+        rule.put("frequency", frequency);
+        rule.put("interval", 1);
+        if (frequency.equals("SELECTED_DAYS")) rule.put("daysOfWeek", java.util.List.of("MONDAY", "WEDNESDAY"));
+        request.put("recurrence", rule);
+        return request;
+    }
+
+    @ParameterizedTest
+    @CsvSource({"DAILY,2027-04-07T09:00:00Z", "WEEKLY,2027-04-19T09:00:00Z",
+        "MONTHLY,2027-06-05T09:00:00Z", "SELECTED_DAYS,2027-04-12T09:00:00Z"})
+    void persistsAllSupportedFrequenciesAndCount(String frequency, String lastStart) throws Exception {
+        String id = create("owner", recurringInput(frequency, Map.of("occurrenceCount", 3))).get("id").asText();
+        entityManager.clear();
+        assertEquals(3, events.findById(id).orElseThrow().getRecurrence().occurrenceCount());
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-01T00:00:00Z").param("end", "2027-07-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[2].gregorianStart").value(lastStart));
+    }
+
+    @Test
+    void allDayPreviewMatchesSavedSeriesAndExportsHaveStableDistinctInstanceUids() throws Exception {
+        var request = recurringInput("WEEKLY", Map.of("occurrenceCount", 3));
+        request.put("allDay", true);
+        request.put("timeZone", "Asia/Kolkata");
+        request.put("sourceStart", Map.of("year", 2027, "month", 4, "day", 5));
+        request.put("sourceEnd", Map.of("year", 2027, "month", 4, "day", 7));
+        String id = create("owner", request).get("id").asText();
+        entityManager.clear();
+        var preview = mvc.perform(post("/api/v1/events/recurrence/preview")
+                .with(jwt().jwt(token -> token.subject("owner"))).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request))).andExpect(status().isOk()).andReturn();
+        var stored = mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-01T00:00:00Z").param("end", "2027-05-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner")))).andExpect(status().isOk()).andReturn();
+        var previewDates = mapper.readTree(preview.getResponse().getContentAsString());
+        var savedDates = mapper.readTree(stored.getResponse().getContentAsString());
+        assertEquals(3, savedDates.size());
+        for (int index = 0; index < 3; index++) {
+            assertEquals(previewDates.get(index).get("gregorianStart"), savedDates.get(index).get("gregorianStart"));
+            assertEquals(previewDates.get(index).get("gregorianEnd"), savedDates.get(index).get("gregorianEnd"));
+        }
+        assertEquals("2027-04-07T00:00:00Z", savedDates.get(0).get("gregorianEnd").asText());
+        var export = mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/calendar.ics")
+                .param("start", "2027-04-01T00:00:00Z").param("end", "2027-05-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner")))).andExpect(status().isOk()).andReturn();
+        var uids = export.getResponse().getContentAsString().lines().filter(line -> line.startsWith("UID:")).toList();
+        assertEquals(3, uids.stream().distinct().count());
+        var narrow = mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/calendar.ics")
+                .param("start", "2027-04-12T00:00:00Z").param("end", "2027-04-14T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner")))).andExpect(status().isOk()).andReturn();
+        assertTrue(narrow.getResponse().getContentAsString().contains("UID:" + id + "-2027-4-12@calfinity"));
+    }
+
+    // BB-19: a daily series ending on its start date has exactly one occurrence.
+    @Test
+    void inclusiveTerminationSupportsSameDayAndEarlierOfCountOrEnd() throws Exception {
+        var request = recurringInput("DAILY", Map.of("occurrenceCount", 10,
+                "endDate", Map.of("year", 2027, "month", 4, "day", 5)));
+        create("owner", request);
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-01T00:00:00Z").param("end", "2027-05-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void editsAndDeletesWholeSeriesAndCanRemoveItsRecurrence() throws Exception {
+        var request = recurringInput("DAILY", Map.of("occurrenceCount", 3));
+        String id = create("owner", request).get("id").asText();
+        entityManager.clear();
+        request.put("version", 0);
+        request.put("recurrence", Map.of("frequency", "WEEKLY", "interval", 2, "occurrenceCount", 2));
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.recurrence.interval").value(2));
+        entityManager.clear();
+        assertEquals(2, events.findById(id).orElseThrow().getRecurrence().interval());
+        request.put("version", 1);
+        request.put("recurrence", null);
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.recurrence").isEmpty());
+        entityManager.clear();
+        assertNull(events.findById(id).orElseThrow().getRecurrence());
+        request.put("version", 2);
+        request.put("recurrence", Map.of("frequency", "DAILY", "interval", 1, "occurrenceCount", 3));
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk());
+        mvc.perform(delete("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNoContent());
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2027-04-01T00:00:00Z").param("end", "2027-05-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"frequency\":\"DAILY\",\"interval\":0,\"occurrenceCount\":2}",
+        "{\"frequency\":\"DAILY\",\"interval\":1,\"occurrenceCount\":0}",
+        "{\"frequency\":\"DAILY\",\"interval\":1,\"occurrenceCount\":501}",
+        "{\"frequency\":\"DAILY\",\"interval\":2147483647,\"occurrenceCount\":2}",
+        "{\"frequency\":\"WEEKLY\",\"interval\":1,\"endDate\":{\"year\":2027,\"month\":4,\"day\":4}}",
+        "{\"frequency\":\"SELECTED_DAYS\",\"interval\":1,\"occurrenceCount\":2}"})
+    void rejectsInvalidRulesWithoutSavingOrChangingAnEvent(String rule) throws Exception {
+        var request = recurringInput("DAILY", Map.of("occurrenceCount", 2));
+        String id = create("owner", request).get("id").asText();
+        request.put("recurrence", mapper.readTree(rule));
+        long before = events.count();
+        mvc.perform(post("/api/v1/events").with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.recurrence").exists());
+        request.put("version", 0);
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.recurrence").exists());
+        assertEquals(before, events.count());
+        assertEquals(0, events.findById(id).orElseThrow().getVersion());
+        assertEquals(2, events.findById(id).orElseThrow().getRecurrence().occurrenceCount());
+    }
+
+    @Test
+    void timedSeriesPreservesLocalClockTimeAcrossDstAndSupportsMissingEnd() throws Exception {
+        var request = recurringInput("DAILY", Map.of("occurrenceCount", 3));
+        request.put("timeZone", "America/New_York");
+        request.put("sourceStart", Map.of("year", 2026, "month", 3, "day", 7, "time", "09:00:30.123456"));
+        request.remove("sourceEnd");
+        create("owner", request);
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2026-03-07T00:00:00Z").param("end", "2026-03-10T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].gregorianStart").value("2026-03-07T14:00:30.123456Z"))
+                .andExpect(jsonPath("$[1].gregorianStart").value("2026-03-08T13:00:30.123456Z"))
+                .andExpect(jsonPath("$[1].gregorianEnd").value("2026-03-08T13:00:30.123456Z"));
+    }
+
+    @Test
+    void laterDstGapMovesBothEndpointsForwardWithoutReversingDuration() throws Exception {
+        var request = recurringInput("DAILY", Map.of("occurrenceCount", 2));
+        request.put("timeZone", "America/New_York");
+        request.put("sourceStart", Map.of("year", 2026, "month", 3, "day", 7, "time", "02:30"));
+        request.put("sourceEnd", Map.of("year", 2026, "month", 3, "day", 7, "time", "03:00"));
+        create("owner", request);
+        mvc.perform(get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                .param("start", "2026-03-08T00:00:00Z").param("end", "2026-03-09T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].gregorianStart").value("2026-03-08T07:30:00Z"))
+                .andExpect(jsonPath("$[0].gregorianEnd").value("2026-03-08T08:00:00Z"));
+        mvc.perform(post("/api/v1/events/recurrence/preview")
+                .with(jwt().jwt(token -> token.subject("owner"))).contentType(MediaType.APPLICATION_JSON)
+                .content(mapper.writeValueAsString(request)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[1].gregorianEnd").value("2026-03-08T08:00:00Z"));
+    }
+
+    @Test
+    void nullWeekdayJsonIsRejectedWithoutPersisting() throws Exception {
+        var request = recurringInput("SELECTED_DAYS", Map.of("occurrenceCount", 2));
+        request.put("recurrence", mapper.readTree("""
+                {"frequency":"SELECTED_DAYS","interval":1,"occurrenceCount":2,"daysOfWeek":["MONDAY",null]}
+                """));
+        long before = events.count();
+        mvc.perform(post("/api/v1/events").with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+        assertEquals(before, events.count());
+    }
 }
