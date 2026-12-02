@@ -21,7 +21,7 @@ public final class CalDavCalendar {
     private static final DateTimeFormatter DATE = DateTimeFormatter.BASIC_ISO_DATE;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss").withResolverStyle(ResolverStyle.STRICT);
     private static final List<String> DAYS = List.of("MO", "TU", "WE", "TH", "FR", "SA", "SU");
-    private static final Set<String> OWNED = Set.of("UID", "DTSTART", "DTEND", "DURATION", "SUMMARY", "DESCRIPTION", "LOCATION", "RRULE", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE");
+    private static final Set<String> OWNED = Set.of("UID", "DTSTART", "DTEND", "DURATION", "SUMMARY", "DESCRIPTION", "LOCATION", "RRULE", "RDATE", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE");
     public record Parsed(String uid, CreateEventRequest event, String data) { }
     private CalDavCalendar() { }
 
@@ -127,6 +127,12 @@ public final class CalDavCalendar {
     }
 
     public static String write(EventResponse event, String uid, Instant updatedAt, String previous) {
+        return writeProjected(event, uid, updatedAt, previous, List.of());
+    }
+
+    /** Finite converted source-calendar series use explicit Gregorian dates, not a Gregorian RRULE. */
+    public static String writeProjected(EventResponse event, String uid, Instant updatedAt, String previous,
+            List<SourceDateDto> extraDates) {
         if (event.sourceSystem() != CalendarSystem.GREGORIAN) throw invalid("This source calendar cannot be edited through CalDAV yet.");
         StringBuilder out = new StringBuilder();
         line(out, "BEGIN:VCALENDAR"); line(out, "VERSION:2.0"); line(out, "PRODID:-//Calfinity//CalDAV//EN");
@@ -158,6 +164,7 @@ public final class CalDavCalendar {
             }
             line(out, repeat);
         }
+        for (SourceDateDto date : extraDates) dateLine(out, "RDATE", date, event.allDay(), event.timeZone());
         line(out, "END:VEVENT"); line(out, "END:VCALENDAR");
         if (previous == null) return out.toString();
         var original = calendar(previous);

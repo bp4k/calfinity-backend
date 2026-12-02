@@ -1,5 +1,9 @@
 package net.bp4k.locationlens.service;
 
+import net.bp4k.locationlens.calendar.GregorianConverter;
+import net.bp4k.locationlens.calendar.HijriConverter;
+import net.bp4k.locationlens.calendar.MalayalamConverter;
+
 import static java.time.DayOfWeek.MONDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,7 +39,7 @@ class RecurrenceServiceTest {
     private static final String USER = "user";
     private static final String UTC = "UTC";
 
-    private final RecurrenceService service = new RecurrenceService(500);
+    private final RecurrenceService service = new RecurrenceService(500, new CalendarConversionService(java.util.List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter())));
 
     // ---- request builders ----
 
@@ -124,16 +128,13 @@ class RecurrenceServiceTest {
 
     // V9, V10
     @Test
-    void nonGregorianSystemsAreNotSupportedYet() {
-        for (CalendarSystem system : List.of(
-                CalendarSystem.HIJRI, CalendarSystem.MALAYALAM)) {
-            ResponseStatusException exception = assertStatus(400,
-                    () -> preview(new RecurrencePreviewRequest(false, UTC,
-                            system, at(2025, 6, 2, "10:00"),
-                            at(2025, 6, 2, "11:00"), null)));
-            assertTrue(exception.getReason().contains("not supported"),
-                    exception.getReason());
-        }
+    void sourceCalendarsUseTheirOwnDates() {
+        var hijri = preview(new RecurrencePreviewRequest(true, UTC, CalendarSystem.HIJRI,
+                on(1445, 9, 1), on(1445, 9, 2), null));
+        assertEquals(Instant.parse("2024-03-11T00:00:00Z"), hijri.getFirst().gregorianStart());
+        var malayalam = preview(new RecurrencePreviewRequest(true, UTC, CalendarSystem.MALAYALAM,
+                on(1202, 1, 1), on(1202, 1, 2), null));
+        assertEquals(CalendarSystem.MALAYALAM, malayalam.getFirst().sourceSystem());
     }
 
     // V11
@@ -238,7 +239,7 @@ class RecurrenceServiceTest {
     // V26
     @Test
     void maximumIsConfigurable() {
-        RecurrenceService small = new RecurrenceService(3);
+        RecurrenceService small = new RecurrenceService(3, new CalendarConversionService(java.util.List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter())));
         assertEquals(3, small.previewRecurrence(USER, valid(dailyCount(3))).size());
         assertStatus(400, () -> small.previewRecurrence(USER, valid(dailyCount(4))));
     }

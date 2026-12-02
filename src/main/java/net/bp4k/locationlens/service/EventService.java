@@ -123,11 +123,6 @@ public class EventService {
         if (request.sourceSystem() == null) {
             errors.put("sourceSystem", "Choose a calendar system.");
         }
-        // EC1: R = recurrence present, S = system present, N = system is non-Gregorian.
-        if (request.recurrence() != null && request.sourceSystem() != null
-                && request.sourceSystem() != CalendarSystem.GREGORIAN) {
-            errors.put("recurrence", "Recurring events currently support Gregorian dates only.");
-        }
         boolean allDay = Boolean.TRUE.equals(request.allDay());
         SourceDate start = validateDate(request.sourceStart(), request.sourceSystem(), allDay, "sourceStart", errors);
         SourceDate end = request.sourceEnd() == null ? null
@@ -163,7 +158,7 @@ public class EventService {
         if (!errors.isEmpty()) throw new InvalidEventException(errors);
         if (request.recurrence() != null) {
             try {
-                var dates = recurrence.expandDates(date(start, request.sourceSystem()), request.recurrence());
+                var dates = recurrence.expandDates(date(start, request.sourceSystem()), request.recurrence(), request.sourceSystem());
                 if (dates.getLast().getYear() > 9999) throw new DateTimeException("Year out of range");
             } catch (ResponseStatusException | DateTimeException exception) {
                 throw new InvalidEventException(Map.of("recurrence", "Invalid recurrence: " + exception.getMessage()));

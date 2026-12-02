@@ -1,5 +1,9 @@
 package net.bp4k.locationlens.service;
 
+import net.bp4k.locationlens.calendar.GregorianConverter;
+import net.bp4k.locationlens.calendar.HijriConverter;
+import net.bp4k.locationlens.calendar.MalayalamConverter;
+
 import static java.time.DayOfWeek.MONDAY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -59,7 +63,7 @@ class RecurrenceServiceMcdcTest {
     private static final String USER = "user";
     private static final String UTC = "UTC";
 
-    private final RecurrenceService service = new RecurrenceService(500);
+    private final RecurrenceService service = new RecurrenceService(500, new CalendarConversionService(java.util.List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter())));
 
     private static SourceDateDto at(int year, int month, int day, String time) {
         return new SourceDateDto(year, month, day, time);
@@ -134,7 +138,7 @@ class RecurrenceServiceMcdcTest {
     // changed. (A count rule cannot reach RS20 = T; RS19 rejects it first.)
     @Test
     void endDateRuleIsCheckedAgainstTheMaximum() {
-        RecurrenceService small = new RecurrenceService(3);
+        RecurrenceService small = new RecurrenceService(3, new CalendarConversionService(java.util.List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter())));
         assertEquals(3, small.previewRecurrence(USER, mondayAt10(
                 rule(RecurrenceFrequency.DAILY, null, null, on(2025, 6, 4))))
                 .size());
