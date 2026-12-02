@@ -95,13 +95,13 @@ class CalendarConversionEventBlackBoxTest {
     }
 
     @Test
-    void rejectsNonGregorianRecurrenceAndLeavesStorageUnchanged() throws Exception {
+    void savesNonGregorianRecurrenceWithoutConvertingItsSource() throws Exception {
         var request = input("HIJRI", Map.of("year", 1445, "month", 9, "day", 1));
         request.put("recurrence", Map.of("frequency", "MONTHLY", "interval", 1, "occurrenceCount", 3));
         mvc.perform(post("/api/v1/events").with(jwt().jwt(token -> token.subject("owner")))
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.recurrence").exists());
-        assertEquals(0, events.count());
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.recurrence.occurrenceCount").value(3));
+        assertEquals(1, events.count());
     }
 
     @Test
@@ -156,16 +156,16 @@ class CalendarConversionEventBlackBoxTest {
     }
 
     @Test
-    void rejectingCalendarChangePreservesExistingGregorianRecurrence() throws Exception {
+    void invalidCalendarChangePreservesExistingGregorianRecurrence() throws Exception {
         var request = input("GREGORIAN", Map.of("year", 2026, "month", 8, "day", 18));
         request.put("recurrence", Map.of("frequency", "MONTHLY", "interval", 1, "occurrenceCount", 3));
         String id = create(request).get("id").asText();
         request.put("sourceSystem", "MALAYALAM");
-        request.put("sourceStart", Map.of("year", 1202, "month", 1, "day", 1));
+        request.put("sourceStart", Map.of("year", 1202, "month", 1, "day", 33));
         request.put("version", 0);
         mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.recurrence").exists());
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.fieldErrors.sourceStart").exists());
         entityManager.clear();
         var event = events.findById(id).orElseThrow();
         assertEquals(net.bp4k.locationlens.enums.CalendarSystem.GREGORIAN, event.getSourceSystem());

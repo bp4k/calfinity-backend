@@ -91,7 +91,7 @@ class RecurrenceControllerTest {
 
     // H3
     @Test
-    void hijriIsBadRequest() throws Exception {
+    void unsupportedHijriYearIsBadRequest() throws Exception {
         mockMvc.perform(signedIn(previewRequest(weeklyBody("HIJRI", "WEEKLY", 2))))
                 .andExpect(status().isBadRequest());
     }

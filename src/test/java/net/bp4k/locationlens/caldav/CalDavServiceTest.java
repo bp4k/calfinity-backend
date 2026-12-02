@@ -38,4 +38,29 @@ class CalDavServiceTest {
         assertEquals("Phone edit",request.getValue().title());
         verify(events,never()).createEvent(any(),any());
     }
+
+    @ParameterizedTest @EnumSource(value=CalendarSystem.class,names={"HIJRI","MALAYALAM"})
+    void sourceMonthlySeriesUsesExplicitConvertedDatesInsteadOfAGregorianRule(CalendarSystem system) {
+        var store=mock(CalDavStore.class); var events=mock(EventService.class);
+        var repository=mock(EventRepository.class); var permissions=mock(CalendarPermissionService.class);
+        var occurrences=mock(EventOccurrenceSource.class); var entity=mock(EventEntity.class);
+        var source=new SourceDateDto(system==CalendarSystem.HIJRI ? 1445 : 1202,1,1,null);
+        var rule=new RecurrenceRuleDto(net.bp4k.locationlens.enums.RecurrenceFrequency.MONTHLY,1,null,2,null);
+        var original=new EventResponse("id","calendar","Series",null,null,true,null,system,source,null,rule,1);
+        when(events.getEvents("user","calendar")).thenReturn(List.of(original));
+        when(repository.findById("id")).thenReturn(Optional.of(entity)); when(entity.getUpdatedAt()).thenReturn(Instant.EPOCH);
+        when(store.objects("calendar")).thenReturn(List.of());
+        when(occurrences.findOccurrences("calendar",Instant.MIN,Instant.MAX)).thenReturn(List.of(
+                new EventOccurrenceResponse("id","calendar","Series",null,null,Instant.parse("2026-08-18T00:00:00Z"),Instant.parse("2026-08-19T00:00:00Z"),true,system,source,true),
+                new EventOccurrenceResponse("id","calendar","Series",null,null,Instant.parse("2026-09-18T00:00:00Z"),Instant.parse("2026-09-19T00:00:00Z"),true,system,new SourceDateDto(source.year(),2,1,null),true)));
+        var service=new CalDavService(store,events,repository,permissions,occurrences);
+        var resource=service.resources("user","calendar").getFirst();
+        assertTrue(resource.data().contains("DTSTART;VALUE=DATE:20260818"));
+        assertTrue(resource.data().contains("RDATE;VALUE=DATE:20260918"));
+        assertFalse(resource.data().contains("RRULE"));
+        var error=assertThrows(org.springframework.web.server.ResponseStatusException.class, () ->
+                service.put("user","calendar",resource.name(),resource.data().replace("SUMMARY:Series","SUMMARY:Phone"),resource.etag(),null));
+        assertEquals(422,error.getStatusCode().value());
+        verify(events,never()).updateEvent(any(),any(),any());
+    }
 }

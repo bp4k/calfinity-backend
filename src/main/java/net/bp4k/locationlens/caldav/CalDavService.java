@@ -38,16 +38,20 @@ public class CalDavService {
         String uid = stored == null ? event.id() + "@calfinity" : stored.uid();
         Instant modified = repository.findById(event.id()).orElseThrow().getUpdatedAt();
         EventResponse display = event;
+        List<SourceDateDto> extraDates = List.of();
         if (event.sourceSystem() != CalendarSystem.GREGORIAN) {
             var projected = occurrences.findOccurrences(event.calendarId(), Instant.MIN, Instant.MAX).stream()
-                    .filter(item -> item.eventId().equals(event.id())).findFirst().orElseThrow(() -> error(422, "Event conversion unavailable."));
+                    .filter(item -> item.eventId().equals(event.id())).sorted(Comparator.comparing(EventOccurrenceResponse::gregorianStart)).toList();
+            if (projected.isEmpty()) throw error(422, "Event conversion unavailable.");
+            var first = projected.getFirst();
             ZoneId zone = event.allDay() ? ZoneOffset.UTC : ZoneId.of(event.timeZone());
             display = new EventResponse(event.id(), event.calendarId(), event.title(), event.description(), event.location(),
-                    event.allDay(), event.timeZone(), CalendarSystem.GREGORIAN, source(projected.gregorianStart(), zone, event.allDay()),
-                    event.sourceEnd() == null ? null : source(projected.gregorianEnd(), zone, event.allDay()), null, event.version());
+                    event.allDay(), event.timeZone(), CalendarSystem.GREGORIAN, source(first.gregorianStart(), zone, event.allDay()),
+                    event.sourceEnd() == null ? null : source(first.gregorianEnd(), zone, event.allDay()), null, event.version());
+            extraDates = projected.stream().skip(1).map(item -> source(item.gregorianStart(), zone, event.allDay())).toList();
         }
         String data = stored != null && stored.version() == event.version() ? stored.data()
-                : CalDavCalendar.write(display, uid, modified, stored == null ? null : stored.data());
+                : CalDavCalendar.writeProjected(display, uid, modified, stored == null ? null : stored.data(), extraDates);
         return new Resource(name, event, uid, data, "\"" + CalDavStore.hash(data) + "\"", modified);
     }
     @Transactional(readOnly = true)

@@ -8,8 +8,8 @@ import net.bp4k.locationlens.enums.CalendarSystem;
  * @param allDay       whether the event is all-day
  * @param timeZone     IANA time zone ID, for example {@code Asia/Kolkata};
  *                     required
- * @param sourceSystem calendar system of the dates; only {@code GREGORIAN}
- *                     is supported so far
+ * @param sourceSystem calendar system of all dates, including recurrence endDate;
+ *                     GREGORIAN, HIJRI (Umm al-Qura), or MALAYALAM (Malayali)
  * @param sourceStart  start of the <b>first</b> occurrence; required
  * @param sourceEnd    end of the <b>first</b> occurrence (not of the
  *                     recurrence); required and not before

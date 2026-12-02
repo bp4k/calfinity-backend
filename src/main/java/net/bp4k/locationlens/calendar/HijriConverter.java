@@ -23,6 +23,9 @@ public class HijriConverter implements CalendarConverter {
     @Override
     public GregorianDate toGregorian(SourceDate sourceDate) {
         Objects.requireNonNull(sourceDate, "Source date is required");
+        // Guard JDK data bounds explicitly: some JDKs throw an array-index error beyond year 1600.
+        java.time.chrono.HijrahChronology.INSTANCE.range(ChronoField.YEAR_OF_ERA)
+                .checkValidValue(sourceDate.getYear(), ChronoField.YEAR_OF_ERA);
         return new GregorianDate(LocalDate.from(HijrahDate.of(
                 sourceDate.getYear(), sourceDate.getMonth(), sourceDate.getDay())), sourceDate.getTime());
     }

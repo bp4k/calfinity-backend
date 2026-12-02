@@ -22,6 +22,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import net.bp4k.locationlens.calendar.GregorianRecurrence;
+import net.bp4k.locationlens.calendar.GregorianDate;
+import net.bp4k.locationlens.entity.SourceDate;
 import net.bp4k.locationlens.dto.EventOccurrenceResponse;
 import net.bp4k.locationlens.dto.RecurrencePreviewRequest;
 import net.bp4k.locationlens.dto.RecurrenceRuleDto;
@@ -34,18 +36,19 @@ import net.bp4k.locationlens.enums.RecurrenceFrequency;
  * This class deliberately depends on no repository, so a preview cannot
  * write anything.
  *
- * <p>Only the Gregorian calendar system is supported. The date expansion is
- * done by {@code GregorianRecurrence}. This class checks the request, applies
+ * <p>All supported source calendars use the same rule limits. Monthly expansion
+ * uses source months; fixed-day/week rules use elapsed calendar days. This class checks the request, applies
  * the time zone and the event's length, and builds the responses.
  */
 @Service
 public class RecurrenceService {
 
-    /** HH:mm or HH:mm:ss, 24-hour. */
+    /** Local 24-hour time, with optional seconds and microseconds. */
     private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("HH:mm[:ss]");
+            DateTimeFormatter.ISO_LOCAL_TIME;
 
     private final int maxOccurrences;
+    private final CalendarConversionService conversion;
 
     /**
      * @param maxOccurrences most occurrences one preview may produce, from
@@ -56,8 +59,9 @@ public class RecurrenceService {
      */
     public RecurrenceService(
             @Value("${net.bp4k.locationlens.recurrence.max-occurrences:500}")
-            int maxOccurrences) {
+            int maxOccurrences, CalendarConversionService conversion) {
         this.maxOccurrences = maxOccurrences;
+        this.conversion = conversion;
     }
 
     /**
@@ -82,8 +86,6 @@ public class RecurrenceService {
      *   <li>401 when {@code userId} is null or blank</li>
      *   <li>400 when the request, {@code timeZone}, {@code sourceSystem},
      *       {@code sourceStart} or {@code sourceEnd} is missing</li>
-     *   <li>400 when {@code sourceSystem} is not {@code GREGORIAN} ("not
-     *       supported yet")</li>
      *   <li>400 when {@code timeZone} is not a valid zone ID</li>
      *   <li>400 when a date is not a real date, or a time is missing (for a
      *       timed event) or not {@code HH:mm[:ss]}</li>
@@ -122,16 +124,11 @@ public class RecurrenceService {
             throw badRequest("timeZone, sourceSystem, sourceStart and "
                     + "sourceEnd are required");
         }
-        // RS3: sourceSystem != GREGORIAN (single condition)
-        if (request.sourceSystem() != CalendarSystem.GREGORIAN) {
-            throw badRequest("Calendar system " + request.sourceSystem()
-                    + " is not supported yet; only GREGORIAN is");
-        }
         ZoneId zone = parseZone(request.timeZone());
 
         // sourceStart and sourceEnd describe the FIRST occurrence only.
-        LocalDate startDate = toDate(request.sourceStart());
-        LocalDate endDate = toDate(request.sourceEnd());
+        LocalDate startDate = toDate(request.sourceStart(), request.sourceSystem());
+        LocalDate endDate = toDate(request.sourceEnd(), request.sourceSystem());
         // All-day events ignore times entirely.
         // RS5: allDay (single condition; the same one in both ternaries)
         LocalTime startTime = request.allDay()
@@ -146,15 +143,21 @@ public class RecurrenceService {
             throw badRequest("sourceEnd must not be before sourceStart");
         }
 
-        List<LocalDate> dates = expandDates(startDate, request.recurrence());
+        List<LocalDate> dates = expandDates(startDate, request.recurrence(), request.sourceSystem());
 
         List<EventOccurrenceResponse> occurrences = new ArrayList<>();
         for (LocalDate date : dates) {
             // RS7: allDay (single condition)
-            occurrences.add(request.allDay()
+            var projected = request.allDay()
                     ? allDayOccurrence(date, startDate, endDate, zone)
                     : timedOccurrence(date, firstStart, firstEnd,
-                            request.sourceStart().time(), zone));
+                            request.sourceStart().time(), zone);
+            var source = conversion.fromGregorian(new GregorianDate(
+                    date, request.allDay() ? null : startTime), request.sourceSystem());
+            occurrences.add(new EventOccurrenceResponse(null, null, null, null, null,
+                    projected.gregorianStart(), projected.gregorianEnd(), request.allDay(), request.sourceSystem(),
+                    new SourceDateDto(source.getYear(), source.getMonth(), source.getDay(),
+                            request.allDay() ? null : request.sourceStart().time())));
         }
         return List.copyOf(occurrences);
     }
@@ -165,6 +168,11 @@ public class RecurrenceService {
      * a client error is reported as 400 rather than reaching that class.
      */
     public List<LocalDate> expandDates(LocalDate start, RecurrenceRuleDto rule) {
+        return expandDates(start, rule, CalendarSystem.GREGORIAN);
+    }
+
+    /** Rules and endDate use the original source calendar, never a converted Gregorian month. */
+    public List<LocalDate> expandDates(LocalDate start, RecurrenceRuleDto rule, CalendarSystem system) {
         // RS8: rule == null (single condition)
         if (rule == null) {
             return List.of(start);
@@ -193,7 +201,7 @@ public class RecurrenceService {
             // RS14: A = !hasDays, B = !days.contains(start's weekday)
             if (!hasDays || !days.contains(start.getDayOfWeek())) {
                 throw badRequest("SELECTED_DAYS needs daysOfWeek, including "
-                        + "the weekday of sourceStart");
+                        + start.getDayOfWeek() + " (the weekday of sourceStart)");
             }
         // RS15: hasDays (single condition)
         } else if (hasDays) {
@@ -205,7 +213,7 @@ public class RecurrenceService {
         }
         // endDate is a date only; its time is ignored.
         // RS17: endDate == null (single condition)
-        LocalDate until = rule.endDate() == null ? null : toDate(rule.endDate());
+        LocalDate until = rule.endDate() == null ? null : toDate(rule.endDate(), system);
         // RS18: A = until != null, B = until.isBefore(start)
         if (until != null && until.isBefore(start)) {
             throw badRequest("recurrence.endDate must not be before sourceStart");
@@ -216,15 +224,61 @@ public class RecurrenceService {
         }
 
         // Ask for one more than allowed, so too many can be detected.
-        List<LocalDate> dates = GregorianRecurrence.dates(start,
+        List<LocalDate> dates;
+        try {
+            dates = system != CalendarSystem.GREGORIAN && rule.frequency() == RecurrenceFrequency.MONTHLY
+                    ? sourceMonths(start, system, rule.interval(), count, until)
+                    : GregorianRecurrence.dates(start,
                 rule.frequency(), rule.interval(), days, count, until,
                 maxOccurrences + 1);
+            // Fixed-day/week increments also must stay inside the source variant's supported range.
+            for (LocalDate date : dates) conversion.fromGregorian(
+                    new GregorianDate(date, null), system);
+        } catch (DateTimeException | ArithmeticException exception) {
+            throw badRequest("Recurrence exceeds the supported " + system + " date range");
+        }
         // RS20: dates.size() > maxOccurrences (single condition; only an
         // endDate rule can reach it, since RS19 already caps the count)
         if (dates.size() > maxOccurrences) {
             throw tooMany();
         }
         return dates;
+    }
+
+    private List<LocalDate> sourceMonths(LocalDate start, CalendarSystem system, int interval,
+            Integer count, LocalDate until) {
+        var original = conversion.fromGregorian(new GregorianDate(start, null), system);
+        long first = Math.addExact(Math.multiplyExact((long) original.getYear(), 12), original.getMonth() - 1);
+        var sourceUntil = until == null ? null : conversion.fromGregorian(
+                new GregorianDate(until, null), system);
+        long finalMonth = sourceUntil == null ? Long.MAX_VALUE
+                : (long) sourceUntil.getYear() * 12 + sourceUntil.getMonth() - 1;
+        int maximum = count == null ? maxOccurrences + 1 : count;
+        List<LocalDate> dates = new ArrayList<>();
+        for (long offset = 0; dates.size() < maximum; offset = Math.addExact(offset, interval)) {
+            long month = Math.addExact(first, offset);
+            int year = Math.toIntExact(Math.floorDiv(month, 12));
+            int number = (int) Math.floorMod(month, 12) + 1;
+            if (month > finalMonth) break;
+            // An unsupported month is an error, not an endlessly skipped invalid day.
+            conversion.toGregorian(new SourceDate(year, number, 1, null), system);
+            var candidate = new SourceDate(year, number, original.getDay(), null);
+            if (!conversion.validateSourceDate(candidate, system).valid()) continue;
+            LocalDate date = conversion.toGregorian(candidate, system).date();
+            if (until != null && date.isAfter(until)) break;
+            dates.add(date);
+        }
+        return List.copyOf(dates);
+    }
+
+    private LocalDate toDate(SourceDateDto source, CalendarSystem system) {
+        try {
+            return conversion.toGregorian(new SourceDate(
+                    source.year(), source.month(), source.day(), null), system).date();
+        } catch (DateTimeException | ArithmeticException exception) {
+            throw badRequest("Invalid or unsupported " + system + " date: "
+                    + source.year() + "-" + source.month() + "-" + source.day());
+        }
     }
 
     /**
@@ -275,16 +329,6 @@ public class RecurrenceService {
         }
     }
 
-    // RS23: LocalDate.of throws (the catch is the "invalid" outcome)
-    private static LocalDate toDate(SourceDateDto date) {
-        try {
-            return LocalDate.of(date.year(), date.month(), date.day());
-        } catch (DateTimeException exception) {
-            throw badRequest("Not a valid date: " + date.year() + "-"
-                    + date.month() + "-" + date.day());
-        }
-    }
-
     private static LocalTime parseTime(SourceDateDto date) {
         // RS21: time == null (single condition)
         if (date.time() == null) {
@@ -292,9 +336,11 @@ public class RecurrenceService {
         }
         // RS22: LocalTime.parse throws (the catch is the "invalid" outcome)
         try {
-            return LocalTime.parse(date.time(), TIME);
+            LocalTime parsed = LocalTime.parse(date.time(), TIME);
+            if (parsed.getNano() % 1000 != 0) throw new DateTimeParseException("Use microseconds or less", date.time(), 0);
+            return parsed;
         } catch (DateTimeParseException exception) {
-            throw badRequest("time must be HH:mm or HH:mm:ss: " + date.time());
+            throw badRequest("time must be HH:mm or HH:mm:ss with at most six fractional digits: " + date.time());
         }
     }
 

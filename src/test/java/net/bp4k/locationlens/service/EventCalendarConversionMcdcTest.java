@@ -1,5 +1,9 @@
 package net.bp4k.locationlens.service;
 
+import net.bp4k.locationlens.calendar.GregorianConverter;
+import net.bp4k.locationlens.calendar.HijriConverter;
+import net.bp4k.locationlens.calendar.MalayalamConverter;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -60,7 +64,7 @@ class EventCalendarConversionMcdcTest {
         when(events.saveAndFlush(any(EventEntity.class))).thenAnswer(call -> call.getArgument(0));
         var conversion = new CalendarConversionService(
                 List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter()));
-        service = new EventService(events, calendars, permissions, new RecurrenceService(500), conversion);
+        service = new EventService(events, calendars, permissions, new RecurrenceService(500, new CalendarConversionService(java.util.List.of(new GregorianConverter(), new HijriConverter(), new MalayalamConverter()))), conversion);
     }
 
     private CreateEventRequest event(CalendarSystem system, SourceDateDto start, SourceDateDto end,
@@ -75,10 +79,9 @@ class EventCalendarConversionMcdcTest {
     }
 
     @Test
-    void ec1_recurrenceGuardEachConditionIndependentlyChangesItsOutcome() {
-        // R=T S=T N=T; flipping R, S, or N independently removes the recurrence error.
-        assertTrue(errors(event(CalendarSystem.HIJRI, HIJRI_DAY, null, true, null, "Event", RULE))
-                .containsKey("recurrence"));
+    void sourceCalendarRecurrenceNowUsesTheConversionStrategies() {
+        assertDoesNotThrow(() -> service.createEvent("owner",
+                event(CalendarSystem.HIJRI, HIJRI_DAY, null, true, null, "Event", RULE)));
         assertDoesNotThrow(() -> service.createEvent("owner",
                 event(CalendarSystem.HIJRI, HIJRI_DAY, null, true, null, "Event", null)));
         var missingSystem = errors(event(null, HIJRI_DAY, null, true, null, "Event", RULE));

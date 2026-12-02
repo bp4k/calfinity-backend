@@ -229,7 +229,7 @@ occurrences **without saving anything**. Any signed-in user may call it. The
 spec names `/api/events/...`; the `/api/v1` prefix is needed because only
 `/api/v1/**` uses bearer-token authentication.
 
-$${\color{red}\textbf{Only the GREGORIAN calendar system is supported. HIJRI and MALAYALAM get 400 ("not supported yet").}}$$
+Gregorian, Umm al-Qura Hijri, and Malayalam (Kollam/Malayali) source dates are supported. All source dates, including recurrence endDate, use the selected sourceSystem.
 
 Example body:
 
@@ -381,7 +381,7 @@ source fields. All-day ends are exclusive UTC-midnight dates; a missing end defa
 to the next day. A timed event without an end is a point event at its start instant.
 Timed dates use the event's time zone and Java's standard DST resolution.
 
-Stored Gregorian recurrence rules are expanded for range reads and exports.
+Stored source-calendar recurrence rules are expanded for range reads and exports.
 Invalid stored date/time-zone fields return 422.
 
 ### Calendar conversion
@@ -422,9 +422,7 @@ and `location`, `allDay`, `sourceSystem`, `sourceStart`, optional `sourceEnd`, a
 `timeZone` for timed events. Source dates contain numeric `year`, `month`, `day`,
 and a local `time` string for timed events. The creator always comes from the JWT.
 
-One-time events can use Gregorian, Hijri, or Malayalam source dates. Gregorian
-events also support recurring series; a recurrence on a Hijri or Malayalam event
-returns 400 until source-calendar recurrence is implemented. Optional end dates are supported. All-day ends
+One-time events can use Gregorian, Hijri, or Malayalam source dates. All three source calendars also support recurring series; rules advance source months for monthly recurrence and actual days/weeks for the other frequencies. Optional end dates are supported. All-day ends
 are exclusive; without an end, occurrence display uses one day. Timed ends must
 follow the start instant. Nonexistent and ambiguous daylight-saving times are
 rejected so a save cannot silently shift the requested local time.
@@ -434,7 +432,7 @@ Missing/invalid authentication returns 401, insufficient calendar permissions 40
 and missing/deleted calendars or events 404. Pending and removed memberships grant
 no access. Permission checks run again for every request.
 
-`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing event or whole Gregorian recurring series. Supply the same event fields as creation plus the current
+`PUT /api/v1/events/{eventId}` replaces the editable fields of an existing event or whole recurring series. Supply the same event fields as creation plus the current
 `version` returned by reads. Owners and active editors may update; viewers may not.
 The event stays in its current calendar, and its ID, creator, and creation timestamp
 are preserved. Timed/all-day validation is shared with creation. Missing/negative
@@ -484,7 +482,7 @@ starts use Java's earlier offset. The first occurrence still uses event validati
 Migration `V6__add_event_recurrence.sql` adds a nullable JSON-text column.
 **Merge/deploy subscription PR #24's V5 migration
 before this V6 migration**; V5 is already reserved in that open PR. Existing events
-remain one-time. Hijri/Malayalam recurrence remains unsupported, matching preview.
+remain one-time. Hijri and Malayalam recurrence use the same limits and source-calendar end dates as preview.
 
 ## Calendar publishing groundwork for CalDAV
 
@@ -569,3 +567,44 @@ phone-to-web create/edit/delete, whole-series edits, read-only membership, stale
 writes, and revoked app passwords. Actual device verification remains a manual step.
 Protocol references: https://www.rfc-editor.org/rfc/rfc4791 and
 https://www.rfc-editor.org/rfc/rfc6764.
+
+## Non-Gregorian recurrence and web editor
+
+Preview, create/update validation, saved occurrence reads, ICS exports, and subscription
+feeds now share source-calendar recurrence expansion for Gregorian, Hijri (Umm al-Qura),
+and Malayalam (Time4J Malayali, current Kollam year, Chingam-first month numbers).
+Original source fields and rules stay stored. Preview/source occurrence responses keep
+`sourceSystem` and each occurrence's original-calendar `sourceDate` alongside its
+Gregorian start/end. The frontend's matching non-Gregorian editor change must deploy
+after this backend change. No new migration is required.
+
+Daily and weekly intervals use actual elapsed calendar days/weeks; selected weekdays
+use the actual converted weekday, including the start's weekday. Monthly rules advance
+source month numbers and retain the original day. A target month lacking that day is
+skipped, not clamped, and does not count. A Hijri day-30 series resumes on day 30 in
+later valid months; Malayalam day 32 and Kollam year rollover are supported. This
+matches saved Gregorian skip semantics; the older standalone MonthlyHijriRecurrence
+helper is not the saved-series engine. Counts include the initial event. Source until
+dates are inclusive, and when both limits are supplied the earlier wins.
+
+The existing configured series cap applies to the entire series. Invalid source dates,
+invalid rules, or rules running outside the variant's supported years are 400 validation
+errors, not approximate dates or unbounded generation. Saved validation reports
+`fieldErrors.recurrence`. Invalid stored recurrence remains 422. All-day ends are
+exclusive UTC-midnight floating dates. Timed occurrences preserve local clock time
+and the first occurrence's wall-clock duration, with existing DST gap/overlap behavior.
+Preview accepts the same microsecond clock precision as event saves.
+
+CalDAV projects bounded non-Gregorian series as a VEVENT with explicit Gregorian
+RDATEs, not a Gregorian RRULE and not just the first occurrence. Date/metadata edits
+to these recurring resources are rejected through CalDAV; edit them as whole series
+in the web application. CalDAV DELETE still removes the whole event/series under
+the existing permissions and ETag rules. One-time non-Gregorian metadata editing
+retains its existing behavior. Real phone interoperability remains a manual check.
+
+Tests compare preview with persisted range reads for timed/all-day series in both
+source systems; cover count/until/interval, actual weekdays, Hijri short months and
+supported-year bounds, Malayalam day 32/year rollover, DST, microseconds, exports,
+editing/stale versions, deletion, and CalDAV projection. Java 21 `./mvnw --batch-mode
+clean verify` retains the existing coverage gates. Tests use H2 and mocked JWTs;
+a real PostgreSQL/Keycloak and iPhone/Android verification is still required.

@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.service;
 
 import java.time.*;
+import net.bp4k.locationlens.calendar.GregorianDate;
 import java.util.List;
 import java.time.temporal.ChronoUnit;
 import net.bp4k.locationlens.dto.EventOccurrenceResponse;
@@ -45,10 +46,7 @@ public class StoredEventOccurrenceSource implements EventOccurrenceSource {
     private List<EventOccurrenceResponse> occurrences(EventEntity event) {
         if (event.getRecurrence() == null) return List.of(toOccurrence(event, null));
         try {
-            if (event.getSourceSystem() != CalendarSystem.GREGORIAN) {
-                throw new DateTimeException("Recurring source calendar is not supported yet");
-            }
-            return recurrence.expandDates(date(event.getSourceStart(), event.getSourceSystem()), event.getRecurrence())
+            return recurrence.expandDates(date(event.getSourceStart(), event.getSourceSystem()), event.getRecurrence(), event.getSourceSystem())
                     .stream().map(day -> toOccurrence(event, day)).toList();
         } catch (DateTimeException | ResponseStatusException exception) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Stored event has invalid recurrence.");
@@ -81,12 +79,14 @@ public class StoredEventOccurrenceSource implements EventOccurrenceSource {
             if (end.isBefore(start) || event.isAllDay() && end.equals(start)) {
                 throw new DateTimeException("Invalid event duration");
             }
+            SourceDate occurrenceSource = conversion.fromGregorian(
+                    new GregorianDate(date, source.getTime()), event.getSourceSystem());
             return new EventOccurrenceResponse(event.getId(), event.getCalendar().getId(),
                     event.getTitle(), event.getDescription(), event.getLocation(), start, end,
                     event.isAllDay(), event.getSourceSystem(), new SourceDateDto(
-                    occurrenceDate == null ? source.getYear() : date.getYear(),
-                    occurrenceDate == null ? source.getMonth() : date.getMonthValue(),
-                    occurrenceDate == null ? source.getDay() : date.getDayOfMonth(),
+                    occurrenceSource.getYear(),
+                    occurrenceSource.getMonth(),
+                    occurrenceSource.getDay(),
                     source.getTime() == null ? null : source.getTime().toString()), event.getRecurrence() != null);
         } catch (DateTimeException | NullPointerException error) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY,
