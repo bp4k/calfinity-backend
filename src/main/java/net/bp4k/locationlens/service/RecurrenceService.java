@@ -185,6 +185,9 @@ public class RecurrenceService {
         Set<DayOfWeek> days = rule.daysOfWeek();
         // RS12: A = days != null, B = !days.isEmpty()
         boolean hasDays = days != null && !days.isEmpty();
+        if (hasDays && days.stream().anyMatch(java.util.Objects::isNull)) {
+            throw badRequest("daysOfWeek cannot contain null");
+        }
         // RS13: frequency == SELECTED_DAYS (single condition)
         if (rule.frequency() == RecurrenceFrequency.SELECTED_DAYS) {
             // RS14: A = !hasDays, B = !days.contains(start's weekday)

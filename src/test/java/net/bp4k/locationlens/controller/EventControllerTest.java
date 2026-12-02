@@ -654,4 +654,17 @@ class EventControllerTest {
                 .content(mapper.writeValueAsString(request)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[1].gregorianEnd").value("2026-03-08T08:00:00Z"));
     }
+
+    @Test
+    void nullWeekdayJsonIsRejectedWithoutPersisting() throws Exception {
+        var request = recurringInput("SELECTED_DAYS", Map.of("occurrenceCount", 2));
+        request.put("recurrence", mapper.readTree("""
+                {"frequency":"SELECTED_DAYS","interval":1,"occurrenceCount":2,"daysOfWeek":["MONDAY",null]}
+                """));
+        long before = events.count();
+        mvc.perform(post("/api/v1/events").with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+        assertEquals(before, events.count());
+    }
 }

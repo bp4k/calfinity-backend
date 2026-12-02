@@ -385,4 +385,13 @@ class RecurrenceServiceTest {
                         at(2025, 5, 31, "10:00")),
                 occurrences.stream().map(EventOccurrenceResponse::sourceDate).toList());
     }
+
+    @Test
+    void rejectsNullSelectedWeekdays() {
+        var days = new java.util.HashSet<java.time.DayOfWeek>();
+        days.add(java.time.DayOfWeek.MONDAY);
+        days.add(null);
+        assertBadRequest(timed(UTC, at(2025, 6, 2, "10:00"), at(2025, 6, 2, "11:00"),
+                rule(RecurrenceFrequency.SELECTED_DAYS, 1, days, 2, null)));
+    }
 }
