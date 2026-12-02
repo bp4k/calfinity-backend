@@ -32,12 +32,7 @@ import net.bp4k.locationlens.service.SharingService;
  * another user. Authorization and validation live in {@link SharingService};
  * this class only maps HTTP to service calls.
  *
- * <p>Planned endpoints (not implemented yet), which should be added here:
- * <ul>
- *   <li>accepting an invitation ({@code PENDING} becomes {@code ACTIVE})</li>
- * </ul>
- * When they land, the test helpers in {@code SharingFixtures} should be
- * switched to call them.
+ * <p>Invitation inbox and acceptance are exposed by {@link InvitationController}.
  */
 @RestController
 @RequestMapping("/api/v1/calendars/{calendarId}")

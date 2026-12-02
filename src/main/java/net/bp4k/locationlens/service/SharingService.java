@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import net.bp4k.locationlens.dto.InviteMemberRequest;
+import net.bp4k.locationlens.dto.InvitationResponse;
 import net.bp4k.locationlens.dto.MembershipResponse;
 import net.bp4k.locationlens.entity.CalendarEntity;
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
@@ -35,10 +36,10 @@ import net.bp4k.locationlens.repository.CalendarRepository;
  *       ignored everywhere.</li>
  * </ul>
  *
- * <h2>Planned operations</h2>
+ * <h2>Membership operations</h2>
  * {@link #getMembers}, {@link #inviteMember}, {@link #changeMemberRole} and
- * {@link #removeMember} exist so far. Accepting an invitation is expected to
- * be added here. They should reuse
+ * {@link #removeMember} manage membership. Invitation listing and acceptance
+ * reuse
  * {@link #requireUserId}, {@link #findActiveCalendar} and the
  * {@code ResponseStatusException} helpers, so that the 401/404/403 order
  * stays the same across the sharing API.
@@ -405,6 +406,33 @@ public class SharingService {
             members.add(toResponse(membership));
         }
         return members;
+    }
+
+    /** Only pending, non-removed invitations to active calendars for this user. */
+    @Transactional(readOnly = true)
+    public List<InvitationResponse> getInvitations(String userId) {
+        requireUserId(userId);
+        return membershipRepository
+                .findAllByUserIdAndStatusAndDeletedAtIsNullOrderByCreatedAtAsc(userId, MembershipStatus.PENDING)
+                .stream().filter(member -> member.getCalendar().getDeletedAt() == null)
+                .map(member -> new InvitationResponse(member.getCalendar().getId(),
+                        member.getCalendar().getName(), member.getRole(), member.getCreatedAt()))
+                .toList();
+    }
+
+    /** Accept only the caller's invitation; repeated acceptance of an active membership is safe. */
+    @Transactional
+    public MembershipResponse acceptInvitation(String userId, String calendarId) {
+        requireUserId(userId);
+        findActiveCalendar(calendarId);
+        membershipRepository.acceptPendingInvitation(calendarId, userId);
+        CalendarMembershipEntity member = membershipRepository
+                .findByCalendar_IdAndUserIdAndDeletedAtIsNull(calendarId, userId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation not found"));
+        if (member.getStatus() != MembershipStatus.ACTIVE || member.getCalendar().getDeletedAt() != null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Invitation is no longer available");
+        }
+        return toResponse(member);
     }
 
     private CalendarEntity findActiveCalendar(String calendarId) {
