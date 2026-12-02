@@ -16,6 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -39,6 +40,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 @Transactional
 class EventControllerTest {
+    @Autowired jakarta.persistence.EntityManager entityManager;
     @Autowired MockMvc mvc;
     @Autowired ObjectMapper mapper;
     @Autowired CalendarRepository calendars;
@@ -377,5 +379,83 @@ class EventControllerTest {
         mvc.perform(put("/api/v1/events/" + activeId).with(jwt().jwt(token -> token.subject("owner")))
                 .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
                 .andExpect(status().isNotFound());
+    }
+
+    // BB-06: deletion must remain effective after reloading persisted data.
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void deletedEventRemainsAbsentFromReadsOccurrencesAndExportAfterReload(boolean allDay) throws Exception {
+        var request = input();
+        if (allDay) {
+            request.put("allDay", true);
+            request.put("sourceStart", Map.of("year", 2026, "month", 11, "day", 30));
+            request.remove("sourceEnd");
+        }
+        String calendarId = calendar.getId();
+        String id = create("owner", request).get("id").asText();
+        mvc.perform(delete("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNoContent()).andExpect(content().string(""));
+        entityManager.clear();
+        var stored = events.findById(id).orElseThrow();
+        assertEquals(EventStatus.DELETED, stored.getStatus());
+        assertEquals("Team meeting", stored.getTitle());
+        assertEquals("owner", stored.getCreatedByUserId());
+        assertEquals(1, stored.getVersion());
+        mvc.perform(get("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/calendars/" + calendarId + "/events")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(get("/api/v1/calendars/" + calendarId + "/occurrences")
+                .param("start", "2026-11-30T00:00:00Z").param("end", "2026-12-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(content().json("[]"));
+        mvc.perform(get("/api/v1/calendars/" + calendarId + "/calendar.ics")
+                .param("start", "2026-11-30T00:00:00Z").param("end", "2026-12-01T00:00:00Z")
+                .with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("BEGIN:VEVENT"))));
+        mvc.perform(delete("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("EVENT_NOT_FOUND"));
+        request.put("version", 0);
+        mvc.perform(put("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner")))
+                .contentType(MediaType.APPLICATION_JSON).content(mapper.writeValueAsString(request)))
+                .andExpect(status().isNotFound());
+        assertEquals(EventStatus.DELETED, events.findById(id).orElseThrow().getStatus());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"OWNER,204", "EDITOR,204", "VIEWER,403", "PENDING,403", "REMOVED,403", "STRANGER,403"})
+    void deletionChecksMembershipAndDeniedRequestsLeaveStorageUnchanged(String role, int status) throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        if (!role.equals("OWNER") && !role.equals("STRANGER")) {
+            var membership = new CalendarMembershipEntity(calendar, "member",
+                    role.equals("EDITOR") ? CalendarRole.EDITOR : CalendarRole.VIEWER,
+                    role.equals("PENDING") ? MembershipStatus.PENDING : MembershipStatus.ACTIVE);
+            if (role.equals("REMOVED")) membership.setDeletedAt(Instant.now());
+            memberships.saveAndFlush(membership);
+        }
+        mvc.perform(delete("/api/v1/events/" + id)
+                .with(jwt().jwt(token -> token.subject(role.equals("OWNER") ? "owner" : "member"))))
+                .andExpect(status().is(status));
+        entityManager.clear();
+        var stored = events.findById(id).orElseThrow();
+        assertEquals(status == 204 ? EventStatus.DELETED : EventStatus.ACTIVE, stored.getStatus());
+        assertEquals(status == 204 ? 1 : 0, stored.getVersion());
+        assertEquals("Team meeting", stored.getTitle());
+    }
+
+    @Test
+    void deleteRequiresAuthenticationAndRejectsMissingEventsAndDeletedCalendars() throws Exception {
+        String id = create("owner", input()).get("id").asText();
+        mvc.perform(delete("/api/v1/events/" + id)).andExpect(status().isUnauthorized());
+        assertEquals(EventStatus.ACTIVE, events.findById(id).orElseThrow().getStatus());
+        mvc.perform(delete("/api/v1/events/missing").with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNotFound());
+        calendar.setDeletedAt(Instant.now());
+        calendars.saveAndFlush(calendar);
+        mvc.perform(delete("/api/v1/events/" + id).with(jwt().jwt(token -> token.subject("owner"))))
+                .andExpect(status().isNotFound());
+        assertEquals(EventStatus.ACTIVE, events.findById(id).orElseThrow().getStatus());
     }
 }
