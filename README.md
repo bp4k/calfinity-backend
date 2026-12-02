@@ -45,6 +45,27 @@ Google Cloud Run supplies `PORT` at runtime. Google Cloud Build can build the
 Maven project using Google Cloud Buildpacks; the GitHub Actions workflow runs
 CI only.
 
+## Browser sessions
+
+Login JSON and callback fragments now include an optional `refresh_token` alongside
+`access_token`, `token_type`, and `expires_in`. The validated frontend callback
+receives credentials after `#`, keeping them out of HTTP request URLs. The frontend
+must consume the fragment and remove it from history immediately. Token responses
+use `Cache-Control: no-store`; credentials must remain in browser memory.
+
+`POST /api/v1/session/refresh` accepts `{"refresh_token":"..."}` and returns the
+same token shape, including the rotated refresh token. It uses the existing
+`common-idp` server client credentials and provider token endpoint; an expired
+access token is not required. Invalid grants return 401, malformed bodies 400,
+and provider failures 503. No new keys or database migrations are needed.
+
+`POST /api/v1/session/logout` accepts the same body and revokes the refresh token
+at the provider's discovered `revocation_endpoint`, returning 204. Missing
+revocation support or provider failure returns 503. The frontend clears its local
+credentials even when revocation fails. This is application sign-out: existing
+access JWTs remain valid until expiry, and the provider's browser SSO cookie may
+remain active. It does not sign out other applications.
+
 ## Calendar API
 
 The bearer-token-protected endpoints are under `/api/v1/calendars`. The
@@ -197,6 +218,12 @@ Errors, checked in this order:
 | 404 | `memberId` has no membership, or was removed |
 
 ### Removing a member
+
+`DELETE /api/v1/calendars/{calendarId}/members/me` leaves an active membership
+or declines a pending invitation using the caller's verified JWT subject. It
+returns 204; owners receive 409. This route never accepts a caller-supplied user
+ID. `GET /members` also returns nullable `email` for each member, including the
+owner, from the local user directory after checking member-list permissions.
 
 `DELETE /api/v1/calendars/{calendarId}/members/{memberId}` removes a member
 and returns **204 No Content**. `memberId` is the member's `userId`.

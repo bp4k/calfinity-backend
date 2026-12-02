@@ -45,7 +45,7 @@ import static org.mockito.Mockito.when;
  *       relayed IDP access token as a JSON body;</li>
  *   <li>an API-token login with a (pre-validated, by
  *       {@code AuthController}) redirect target - redirects there
- *       with the token appended as query parameters.</li>
+ *       with the token appended in the URL fragment.</li>
  * </ul>
  *
  * <p>No Spring context is started; the IDP-issued
@@ -115,8 +115,8 @@ class IdpTokenRelaySuccessHandlerTest {
 
     @Test
     @DisplayName("an API login with a redirect target redirects there"
-            + " with the token appended as query parameters")
-    void redirectsWithTokenQueryStringWhenTargetRequested()
+            + " with the token appended in the URL fragment")
+    void redirectsWithTokenFragmentWhenTargetRequested()
             throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest();
         MockHttpServletResponse response = new MockHttpServletResponse();
@@ -136,8 +136,8 @@ class IdpTokenRelaySuccessHandlerTest {
         handler.onAuthenticationSuccess(request, response, authentication);
 
         String redirectedUrl = response.getRedirectedUrl();
-        assertTrue(redirectedUrl.startsWith(target + "?"),
-                "expected redirect to start with " + target + "?"
+        assertTrue(redirectedUrl.startsWith(target + "#"),
+                "expected redirect to start with " + target + "#"
                         + " but was " + redirectedUrl);
         assertTrue(redirectedUrl.contains(
                 "access_token=" + ACCESS_TOKEN_VALUE));
@@ -151,6 +151,26 @@ class IdpTokenRelaySuccessHandlerTest {
                 IdpTokenRelaySuccessHandler.API_LOGIN_SESSION_ATTRIBUTE));
         assertNull(session.getAttribute(IdpTokenRelaySuccessHandler
                 .REDIRECT_TARGET_SESSION_ATTRIBUTE));
+    }
+
+    @Test
+    void refreshCredentialsAreRelayedOnlyInFragmentWithNoStoreHeaders() throws Exception {
+        var request = new MockHttpServletRequest();
+        var response = new MockHttpServletResponse();
+        request.getSession().setAttribute(IdpTokenRelaySuccessHandler.API_LOGIN_SESSION_ATTRIBUTE, true);
+        request.getSession().setAttribute(IdpTokenRelaySuccessHandler.REDIRECT_TARGET_SESSION_ATTRIBUTE, "http://example.com/auth/callback");
+        var existing = authorizedClient();
+        var repository = mock(OAuth2AuthorizedClientRepository.class);
+        when(repository.loadAuthorizedClient(anyString(), any(), any())).thenReturn(new OAuth2AuthorizedClient(
+                existing.getClientRegistration(), "test-subject", existing.getAccessToken(),
+                new org.springframework.security.oauth2.core.OAuth2RefreshToken("refresh/secret+", Instant.now())));
+        new IdpTokenRelaySuccessHandler(repository, JsonMapper.builder().build())
+                .onAuthenticationSuccess(request, response, oidcAuthentication());
+        var redirect = java.net.URI.create(response.getRedirectedUrl());
+        assertNull(redirect.getQuery());
+        assertTrue(redirect.getRawFragment().contains("refresh_token=refresh%2Fsecret%2B"));
+        assertEquals("no-store", response.getHeader("Cache-Control"));
+        assertEquals("no-referrer", response.getHeader("Referrer-Policy"));
     }
 
     /**

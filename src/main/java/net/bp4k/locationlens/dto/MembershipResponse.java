@@ -18,5 +18,8 @@ public record MembershipResponse(
         String userId,
         CalendarRole role,
         MembershipStatus status,
-        Instant joinedAt) {
+        Instant joinedAt, String email) {
+    public MembershipResponse(String userId, CalendarRole role, MembershipStatus status, Instant joinedAt) {
+        this(userId, role, status, joinedAt, null);
+    }
 }
