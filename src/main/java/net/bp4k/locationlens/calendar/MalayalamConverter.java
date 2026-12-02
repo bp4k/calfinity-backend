@@ -32,9 +32,11 @@ public class MalayalamConverter implements CalendarConverter {
     public GregorianDate toGregorian(SourceDate sourceDate) {
         Objects.requireNonNull(sourceDate, "Source date is required");
         int month = sourceDate.getMonth();
+        // MC1: A = month < 1, B = month > 12.
         if (month < 1 || month > 12) throw new DateTimeException("Malayalam month must be 1 to 12");
         try {
             int rasi = (month + 3) % 12 + 1;
+            // MC2: month >= 9 crosses Time4J's April-based year boundary.
             int year = Math.addExact(sourceDate.getYear(), TIME4J_KOLLAM_YEAR_OFFSET + (month >= 9 ? 1 : 0));
             HinduCalendar converted = HinduCalendar.of(VARIANT, HinduEra.KOLLAM, year,
                     HinduMonth.ofSolar(rasi), HinduDay.valueOf(sourceDate.getDay()));
@@ -51,9 +53,10 @@ public class MalayalamConverter implements CalendarConverter {
             HinduCalendar converted = PlainDate.from(Objects.requireNonNull(date.date(), "Gregorian date is required"))
                     .transform(HinduCalendar.family(), VARIANT);
             int month = (converted.getMonth().getRasi() + 7) % 12 + 1;
+            // MC3: reverse the April-based year adjustment for months 9-12.
             int year = converted.getYear() - TIME4J_KOLLAM_YEAR_OFFSET - (month >= 9 ? 1 : 0);
             return new SourceDate(year, month, converted.getDayOfMonth().getValue(), date.time());
-        } catch (IllegalArgumentException | ChronoException error) {
+        } catch (IllegalArgumentException | ArithmeticException | ChronoException error) {
             throw new DateTimeException("Gregorian date is outside the Malayalam calendar range", error);
         }
     }

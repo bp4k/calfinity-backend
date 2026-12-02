@@ -41,6 +41,7 @@ public class CalendarConversionService {
         Objects.requireNonNull(system, "Calendar system is required");
         List<CalendarConverter> matches = converters.stream()
                 .filter(converter -> converter.supports(system)).toList();
+        // CS1: exactly one matching strategy is required.
         if (matches.size() != 1) {
             throw new IllegalStateException("Expected one converter for " + system + ", found " + matches.size());
         }

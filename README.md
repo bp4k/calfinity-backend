@@ -404,6 +404,11 @@ Malayalam dates can have day 32. Migration `V7__allow_malayalam_day_32.sql`
 widens the storage checks; each converter still validates the actual calendar
 date. Gregorian event requests retain their existing year range of 1–9999.
 
+`CalendarConversionMcdcTest` covers strategy selection and Malayalam month/year
+boundaries. `EventCalendarConversionMcdcTest` documents and tests independent
+condition pairs for recurrence, date ordering, year limits, and timezone guards;
+short-circuited conditions are identified as masked.
+
 ## Event create and read API
 
 - `GET /api/v1/calendars/{calendarId}/events` returns active stored event definitions,

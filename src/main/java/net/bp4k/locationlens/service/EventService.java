@@ -123,6 +123,7 @@ public class EventService {
         if (request.sourceSystem() == null) {
             errors.put("sourceSystem", "Choose a calendar system.");
         }
+        // EC1: R = recurrence present, S = system present, N = system is non-Gregorian.
         if (request.recurrence() != null && request.sourceSystem() != null
                 && request.sourceSystem() != CalendarSystem.GREGORIAN) {
             errors.put("recurrence", "Recurring events currently support Gregorian dates only.");
@@ -143,13 +144,16 @@ public class EventService {
                 errors.put("timeZone", "Enter a valid time zone, such as America/New_York.");
             }
         }
+        // EC2: S = start valid, E = end valid, A = all-day, D = end not after start.
         if (start != null && end != null && allDay
                 && !date(start, request.sourceSystem()).isBefore(date(end, request.sourceSystem()))) {
             errors.put("sourceEnd", "The exclusive end date must be after the start date.");
         }
+        // EC3: T = timed event, Z = valid time zone.
         if (!allDay && zone != null) {
             validateOffset(start, request.sourceSystem(), zone, "sourceStart", errors);
             validateOffset(end, request.sourceSystem(), zone, "sourceEnd", errors);
+            // EC4: S = start valid, E = end valid, V = no prior errors, D = end not after start.
             if (start != null && end != null && errors.isEmpty()
                     && !date(start, request.sourceSystem()).atTime(start.getTime()).atZone(zone).toInstant()
                     .isBefore(date(end, request.sourceSystem()).atTime(end.getTime()).atZone(zone).toInstant())) {
@@ -183,6 +187,7 @@ public class EventService {
         }
         if (system == null) return null;
         try {
+            // EC5: G = Gregorian, L = year below 1, H = year above 9999.
             if (system == CalendarSystem.GREGORIAN && (value.year() < 1 || value.year() > 9999)) {
                 throw new DateTimeException("Year out of range");
             }
@@ -212,6 +217,7 @@ public class EventService {
 
     private void validateOffset(SourceDate value, CalendarSystem system, ZoneId zone,
             String field, Map<String, String> errors) {
+        // EC6: D = date present, O = local time has zero or multiple valid offsets.
         if (value != null && zone.getRules().getValidOffsets(date(value, system).atTime(value.getTime())).size() != 1) {
             errors.put(field, "This time is skipped or repeated by a daylight-saving change. Choose another time.");
         }
