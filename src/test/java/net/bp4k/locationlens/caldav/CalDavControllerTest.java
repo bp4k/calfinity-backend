@@ -38,13 +38,14 @@ class CalDavControllerTest {
     @Autowired CalendarRepository calendars;
     @Autowired CalendarMembershipRepository memberships;
     @Autowired EventService events;
+    @Autowired EventRepository eventRepository;
     @Autowired SharingFixtures fixtures;
     @Autowired jakarta.persistence.EntityManager entityManager;
     private CalendarEntity calendar;
     private String auth, path;
     private static final String OWNER = "dav-owner";
     private static final Map<String,String> NS = Map.of("d", "DAV:", "c", "urn:ietf:params:xml:ns:caldav");
-    @BeforeAll void migrate() { new ResourceDatabasePopulator(new ClassPathResource("db/migration/V7__create_caldav_tables.sql")).execute(jdbc.getDataSource()); }
+    @BeforeAll void migrate() { new ResourceDatabasePopulator(new ClassPathResource("db/migration/V8__create_caldav_tables.sql")).execute(jdbc.getDataSource()); }
     @BeforeEach void setup() {
         calendar = calendars.saveAndFlush(new CalendarEntity(OWNER, "Personal & shared", CalendarType.GROUP, "#4285F4"));
         auth = credential(OWNER);
@@ -177,6 +178,16 @@ class CalDavControllerTest {
         mvc.perform(dav("PUT",path).content(timed("Collection"))).andExpect(status().isMethodNotAllowed());
         mvc.perform(dav("MKCALENDAR",path)).andExpect(status().isMethodNotAllowed());
         assertTrue(events.getEvents(OWNER,calendar.getId()).isEmpty());
+    }
+    @Test void nonGregorianDatesAreProjectedAndCannotBeSilentlyConvertedByPhoneWrites() throws Exception {
+        var event=eventRepository.saveAndFlush(new EventEntity(calendar,OWNER,"Hijri date",true,null,CalendarSystem.HIJRI,new SourceDate(1445,5,1,null),null));
+        String url=path+event.getId()+".ics";
+        String data=mvc.perform(dav("GET",url)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(data.contains("DTSTART;VALUE=DATE:20231115"));
+        mvc.perform(dav("PUT",url).header("If-Match",etag(url)).content(data.replace("20231115","20231116"))).andExpect(status().isForbidden());
+        assertEquals(CalendarSystem.HIJRI,events.getEvent(OWNER,event.getId()).sourceSystem());
+        assertEquals(1445,events.getEvent(OWNER,event.getId()).sourceStart().year());
+        mvc.perform(dav("DELETE",url).header("If-Match",etag(url))).andExpect(status().isNoContent());
     }
     @Test void phoneAllDayAndSelectedWeekdayRulesPersistWithoutDateShifts() throws Exception {
         String data=ics("recurring-phone","Days","DTSTART;VALUE=DATE:20270405\r\nDTEND;VALUE=DATE:20270406\r\n","RRULE:FREQ=WEEKLY;BYDAY=MO,FR;COUNT=4\r\n");

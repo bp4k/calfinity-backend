@@ -500,7 +500,7 @@ deleting an existing event requires If-Match; stale writes return 412 and absent
 conditions return 428. Creates may use If-None-Match: *. Resource creation returns
 201 and Location; clients must GET the normalized representation for its ETag.
 
-Migration V7 adds app-password records and stable resource/UID mappings. Existing
+Migration V8 adds app-password records and stable resource/UID mappings. Existing
 web-created events use `{eventId}.ics` and `{eventId}@calfinity`; phone-created
 objects keep the client's filename and UID. Both routes modify the same events.
 Soft-deleted events disappear from listings, allowing client-side deletion detection.
@@ -514,12 +514,15 @@ include the first event and UNTIL is inclusive. Selected weekdays include the
 starting weekday. The configured maximum (500 by default) applies to the entire
 series. Unbounded rules, recurrence exceptions/single-instance edits, arbitrary
 RRULE selectors, scheduling, and tasks are rejected rather than silently changed.
-Floating times use UTC; named zones must be supported Java/IANA zone IDs.
+Converted non-Gregorian events are displayed at their Gregorian dates. Metadata
+edits preserve the original source calendar/dates; changing their dates or adding
+recurrence through a phone is rejected. Their metadata updates require conversion
+PR #27's EventService changes. Floating times use UTC; named zones must be supported Java/IANA zone IDs.
 iCalendar uses second precision. Extra device properties and alarms are retained
 when a web edit changes the supported fields. Calendar write operations through
 CalDAV do not create event invitations or send scheduling messages.
 
-Deploy the backend with V7 before deploying the frontend setup panel. Route
+Deploy the backend with V8 before deploying the frontend setup panel. Apply conversion PR #27's V7 migration before V8. Route
 `/caldav/**` and `/.well-known/caldav` to the backend, preserving Authorization,
 Depth, If-Match/If-None-Match and WebDAV methods. CalDAV is stateless and needs no
 background sync job; clients choose refresh timing. Vite proxies these paths in

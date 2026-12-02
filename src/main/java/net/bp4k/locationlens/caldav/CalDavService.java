@@ -1,6 +1,7 @@
 package net.bp4k.locationlens.caldav;
 
-import java.time.Instant;
+import java.time.*;
+import net.bp4k.locationlens.enums.CalendarSystem;
 import java.util.*;
 import net.bp4k.locationlens.dto.*;
 import net.bp4k.locationlens.enums.CalendarRole;
@@ -36,8 +37,17 @@ public class CalDavService {
         String name = stored == null ? event.id() + ".ics" : stored.name();
         String uid = stored == null ? event.id() + "@calfinity" : stored.uid();
         Instant modified = repository.findById(event.id()).orElseThrow().getUpdatedAt();
+        EventResponse display = event;
+        if (event.sourceSystem() != CalendarSystem.GREGORIAN) {
+            var projected = occurrences.findOccurrences(event.calendarId(), Instant.MIN, Instant.MAX).stream()
+                    .filter(item -> item.eventId().equals(event.id())).findFirst().orElseThrow(() -> error(422, "Event conversion unavailable."));
+            ZoneId zone = event.allDay() ? ZoneOffset.UTC : ZoneId.of(event.timeZone());
+            display = new EventResponse(event.id(), event.calendarId(), event.title(), event.description(), event.location(),
+                    event.allDay(), event.timeZone(), CalendarSystem.GREGORIAN, source(projected.gregorianStart(), zone, event.allDay()),
+                    event.sourceEnd() == null ? null : source(projected.gregorianEnd(), zone, event.allDay()), null, event.version());
+        }
         String data = stored != null && stored.version() == event.version() ? stored.data()
-                : CalDavCalendar.write(event, uid, modified, stored == null ? null : stored.data());
+                : CalDavCalendar.write(display, uid, modified, stored == null ? null : stored.data());
         return new Resource(name, event, uid, data, "\"" + CalDavStore.hash(data) + "\"", modified);
     }
     @Transactional(readOnly = true)
@@ -62,6 +72,13 @@ public class CalDavService {
         if (current != null && !current.uid().equals(parsed.uid())) throw error(403, "UID cannot change.");
         if (all.stream().anyMatch(resource -> resource.uid().equals(parsed.uid()) && !resource.name().equals(name))) throw error(403, "UID already exists in this calendar.");
         CreateEventRequest request = parsed.event();
+        if (current != null && current.event().sourceSystem() != CalendarSystem.GREGORIAN) {
+            EventResponse original = current.event();
+            if (!sameTiming(CalDavCalendar.parse(calendar, current.data()).event(), request) || request.recurrence() != null)
+                throw error(403, "Change non-Gregorian dates and recurrence in the web app.");
+            request = new CreateEventRequest(calendar, request.title(), request.description(), request.location(), original.allDay(),
+                    original.timeZone(), original.sourceSystem(), original.sourceStart(), original.sourceEnd(), original.recurrence());
+        }
         EventResponse saved = current == null ? events.createEvent(user, request) : events.updateEvent(user, current.event().id(),
                 new UpdateEventRequest(calendar, request.title(), request.description(), request.location(), request.allDay(),
                         request.timeZone(), request.sourceSystem(), request.sourceStart(), request.sourceEnd(), request.recurrence(), current.event().version()));
@@ -79,6 +96,20 @@ public class CalDavService {
                 .orElseThrow(() -> error(404, "Event not found."));
         preconditions(current, ifMatch, null);
         events.deleteEvent(user, current.event().id());
+    }
+    private static SourceDateDto source(Instant instant, ZoneId zone, boolean allDay) {
+        var date = instant.atZone(zone);
+        return new SourceDateDto(date.getYear(), date.getMonthValue(), date.getDayOfMonth(), allDay ? null : date.toLocalTime().toString());
+    }
+    private static boolean sameTiming(CreateEventRequest first, CreateEventRequest second) {
+        if (!first.allDay().equals(second.allDay())) return false;
+        return point(first, false).equals(point(second, false)) && point(first, true).equals(point(second, true));
+    }
+    private static Instant point(CreateEventRequest event, boolean end) {
+        var value = end && event.sourceEnd() != null ? event.sourceEnd() : event.sourceStart();
+        var day = LocalDate.of(value.year(), value.month(), value.day());
+        if (event.allDay()) return day.plusDays(end && event.sourceEnd() == null ? 1 : 0).atStartOfDay(ZoneOffset.UTC).toInstant();
+        return day.atTime(LocalTime.parse(value.time())).atZone(ZoneId.of(event.timeZone())).toInstant();
     }
     private static void preconditions(Resource current, String match, String none) {
         if (match != null && (current == null || !matches(match, current.etag(), false))) throw error(412, "Event changed. Reload it before writing.");
