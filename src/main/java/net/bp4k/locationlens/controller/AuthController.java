@@ -132,8 +132,8 @@ public class AuthController {
      *       token, suited to manual testing.</li>
      *   <li>{@code target} exactly matches one of
      *       {@link #allowedRedirectUris}: the browser will eventually
-     *       be redirected there with the token appended as query
-     *       parameters (see {@link IdpTokenRelaySuccessHandler}), a
+     *       be redirected there with credentials in the URL
+     *       fragment (see {@link IdpTokenRelaySuccessHandler}), a
      *       real frontend's callback route can consume automatically.
      *       </li>
      *   <li>{@code target} does not match any allowed URI: rejected

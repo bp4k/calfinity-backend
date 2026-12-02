@@ -80,4 +80,52 @@ class SharingControllerTest {
                         .with(jwt().jwt(token -> token.subject(OWNER_ID))))
                 .andExpect(status().isNotFound());
     }
+
+    @Test
+    void listsEmailsForOwnerActiveAndPendingMembers() throws Exception {
+        var calendar = fixtures.createCalendar(OWNER_ID);
+        fixtures.addMember(calendar, "editor", net.bp4k.locationlens.enums.CalendarRole.EDITOR);
+        fixtures.registerUser("editor", "editor@example.com");
+        fixtures.invite(calendar, "invitee", net.bp4k.locationlens.enums.CalendarRole.VIEWER);
+        mockMvc.perform(get(membersPath(calendar.getId()))
+                .with(jwt().jwt(token -> token.subject(OWNER_ID).claim("email", "owner@example.com"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[?(@.userId == 'owner-1')].email").value("owner@example.com"))
+                .andExpect(jsonPath("$[?(@.userId == 'editor')].email").value("editor@example.com"))
+                .andExpect(jsonPath("$[?(@.userId == 'invitee')].email").value("invitee@example.com"));
+    }
+
+    @Test
+    void authenticatedSelfRouteLeavesOrDeclinesAndCannotRemoveOwner() throws Exception {
+        var calendar = fixtures.createCalendar(OWNER_ID);
+        fixtures.addMember(calendar, "viewer", net.bp4k.locationlens.enums.CalendarRole.VIEWER);
+        fixtures.invite(calendar, "invitee", net.bp4k.locationlens.enums.CalendarRole.EDITOR);
+        String path = membersPath(calendar.getId()) + "/me";
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path))
+                .andExpect(status().isUnauthorized());
+        for (String subject : java.util.List.of("viewer", "invitee")) {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path)
+                    .with(jwt().jwt(token -> token.subject(subject))))
+                    .andExpect(status().isNoContent());
+            org.junit.jupiter.api.Assertions.assertNotNull(fixtures.findMembership(calendar, subject).orElseThrow().getDeletedAt());
+            mockMvc.perform(get(membersPath(calendar.getId())).with(jwt().jwt(token -> token.subject(subject))))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path)
+                .with(jwt().jwt(token -> token.subject(OWNER_ID))))
+                .andExpect(status().isConflict());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(path)
+                .with(jwt().jwt(token -> token.subject("outsider"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void sessionPostEndpointsAcceptRefreshProofWithoutAnAccessToken() throws Exception {
+        for (String path : java.util.List.of("/api/v1/session/refresh", "/api/v1/session/logout")) {
+            mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(path)
+                    .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content("{}"))
+                    .andExpect(status().isBadRequest());
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
+    }
 }

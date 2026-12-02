@@ -1,6 +1,9 @@
 package net.bp4k.locationlens.controller;
 
 import java.util.List;
+import java.util.HashMap;
+
+import net.bp4k.locationlens.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,8 +42,10 @@ import net.bp4k.locationlens.service.SharingService;
 public class SharingController {
 
     private final SharingService sharingService;
+    private final UserRepository users;
 
-    public SharingController(SharingService sharingService) {
+    public SharingController(SharingService sharingService, UserRepository users) {
+        this.users = users;
         this.sharingService = sharingService;
     }
 
@@ -57,7 +62,12 @@ public class SharingController {
     public List<MembershipResponse> getMembers(
             @AuthenticationPrincipal Jwt jwt,
             @PathVariable String calendarId) {
-        return sharingService.getMembers(jwt.getSubject(), calendarId);
+        var members = sharingService.getMembers(jwt.getSubject(), calendarId);
+        var emails = new HashMap<String, String>();
+        users.findAllById(members.stream().map(MembershipResponse::userId).toList())
+                .forEach(user -> emails.put(user.getId(), user.getEmail()));
+        return members.stream().map(member -> new MembershipResponse(member.userId(), member.role(),
+                member.status(), member.joinedAt(), emails.get(member.userId()))).toList();
     }
 
     /**
@@ -125,4 +135,11 @@ public class SharingController {
         sharingService.removeMember(jwt.getSubject(), calendarId, memberId);
         return ResponseEntity.noContent().build();
     }
+    /** Leave or decline using the authenticated identity, including for viewers and pending invitees. */
+    @DeleteMapping("/members/me")
+    public ResponseEntity<Void> leave(@AuthenticationPrincipal Jwt jwt, @PathVariable String calendarId) {
+        sharingService.removeMember(jwt.getSubject(), calendarId, jwt.getSubject());
+        return ResponseEntity.noContent().build();
+    }
+
 }

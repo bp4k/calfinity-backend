@@ -76,13 +76,13 @@ import net.bp4k.locationlens.dto.TokenResponse;
  *       test with curl/Postman, where there is no page to redirect
  *       to.</li>
  *   <li>A (pre-validated) redirect target was requested: the browser
- *       is redirected there with the token appended as query
- *       parameters, e.g.
- *       {@code https://app.example.com/callback?access_token=...
+ *       is redirected there with credentials in the URL
+ *       fragment, e.g.
+ *       {@code https://app.example.com/callback#access_token=...
  *       &token_type=...&expires_in=...}. This suits a real frontend
  *       (a React SPA, a native app's custom URL scheme, etc.) that
  *       cannot receive a plain JSON body at the end of a top-level
- *       browser navigation, but can read query parameters off its own
+ *       browser navigation, but can read the URL fragment on its own
  *       callback route.</li>
  * </ul>
  */
@@ -188,7 +188,7 @@ public class IdpTokenRelaySuccessHandler
      * Looks up the access token the IDP issued for this login and
      * either writes it to {@code response} as a {@link TokenResponse}
      * JSON body, or redirects the browser to {@code redirectTarget}
-     * with the same information appended as query parameters.
+     * with the same information appended in the URL fragment.
      *
      * @param request        the original HTTP request, needed by
      *                       {@link OAuth2AuthorizedClientRepository}
@@ -232,11 +232,14 @@ public class IdpTokenRelaySuccessHandler
         TokenResponse tokenResponse = new TokenResponse(
                 idpAccessToken.getTokenValue(),
                 "Bearer",
-                expiresInSeconds);
+                expiresInSeconds, authorizedClient.getRefreshToken() == null
+                        ? null : authorizedClient.getRefreshToken().getTokenValue());
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Referrer-Policy", "no-referrer");
 
         if (redirectTarget != null) {
             response.sendRedirect(
-                    appendTokenAsQueryString(redirectTarget, tokenResponse));
+                    appendTokenAsFragment(redirectTarget, tokenResponse));
             return;
         }
 
@@ -247,27 +250,29 @@ public class IdpTokenRelaySuccessHandler
     }
 
     /**
-     * Builds {@code redirectTarget + "?access_token=...
+     * Builds {@code redirectTarget + "#access_token=...
      * &token_type=...&expires_in=..."}, URL-encoding each value.
      *
-     * <p>All three {@link TokenResponse} fields are included so a
-     * client parsing this query string learns exactly what it would
+     * <p>The {@link TokenResponse} fields are included so a
+     * client parsing this fragment learns exactly what it would
      * have learned from the JSON body.
      *
-     * @param redirectTarget the base URI to append the query string
+     * @param redirectTarget the base URI to append the fragment
      *                       to; assumed to not already contain a
      *                       query string, per its validation in
      *                       {@code AuthController}
      * @param tokenResponse  the token data to encode
      * @return the full redirect URL
      */
-    private static String appendTokenAsQueryString(String redirectTarget,
+    private static String appendTokenAsFragment(String redirectTarget,
             TokenResponse tokenResponse) {
         String queryString = "access_token="
                 + urlEncode(tokenResponse.accessToken())
                 + "&token_type=" + urlEncode(tokenResponse.tokenType())
                 + "&expires_in=" + tokenResponse.expiresIn();
-        return redirectTarget + "?" + queryString;
+        if (tokenResponse.refreshToken() != null)
+            queryString += "&refresh_token=" + urlEncode(tokenResponse.refreshToken());
+        return redirectTarget + "#" + queryString;
     }
 
     /**
