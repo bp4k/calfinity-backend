@@ -97,6 +97,10 @@ public class SecurityConfig {
                 // Starting a login must be reachable by a caller who
                 // is not authenticated yet.
                 auth.requestMatchers("/api/v1/login").permitAll();
+                auth.requestMatchers(org.springframework.http.HttpMethod.GET,
+                        "/api/v1/calendar-feeds/{token}").permitAll();
+                auth.requestMatchers(org.springframework.http.HttpMethod.HEAD,
+                        "/api/v1/calendar-feeds/{token}").permitAll();
                 // Every other /api/v1/** endpoint requires a valid,
                 // already-verified bearer access token.
                 auth.anyRequest().authenticated();
