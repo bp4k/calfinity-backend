@@ -6,6 +6,10 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
 import net.bp4k.locationlens.entity.CalendarMembershipEntity;
 import net.bp4k.locationlens.enums.MembershipStatus;
 
@@ -44,4 +48,17 @@ public interface CalendarMembershipRepository
     List<CalendarMembershipEntity>
             findAllByCalendar_IdAndDeletedAtIsNullOrderByCreatedAtAsc(
                     String calendarId);
+
+    // Conditional, status-only update: never resurrect a revoked invite or overwrite its role.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update CalendarMembershipEntity m
+            set m.status = net.bp4k.locationlens.enums.MembershipStatus.ACTIVE
+            where m.calendar.id = :calendarId and m.userId = :userId
+              and m.status = net.bp4k.locationlens.enums.MembershipStatus.PENDING
+              and m.deletedAt is null
+              and exists (select c.id from CalendarEntity c
+                          where c.id = :calendarId and c.deletedAt is null)
+            """)
+    int acceptPendingInvitation(@Param("calendarId") String calendarId, @Param("userId") String userId);
 }

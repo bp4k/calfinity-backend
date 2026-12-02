@@ -125,6 +125,29 @@ Errors: 401 for a missing or invalid token, 404 when the calendar is missing or
 deleted, 403 when the caller is a `VIEWER`, a pending invitee, a removed
 member, or not a member at all.
 
+### Invitation inbox and acceptance
+
+`GET /api/v1/invitations` returns only the JWT caller's pending, non-removed
+invitations to active calendars, oldest first. Each item is
+`{calendarId, calendarName, role, createdAt}`. `createdAt` is the original
+membership-row creation time, retained when a removed user is re-invited.
+Empty inboxes return `[]`. No email or other user ID is accepted as an identity.
+
+`POST /api/v1/invitations/{calendarId}/accept` needs no request body. It activates
+only the caller's invited membership and returns the existing MembershipResponse
+`{userId, role, status: ACTIVE, joinedAt}`. The owner's chosen role is preserved.
+A repeated acceptance of an already active membership returns 200 unchanged.
+Uninvited callers and removed invitations return 404; missing/deleted calendars
+return 404; missing/invalid authentication returns 401. Error bodies include
+`code: INVITATION_NOT_AVAILABLE` and `message` for authenticated failures.
+
+Pending invitations grant no access. After acceptance, refresh GET
+`/api/v1/calendars` and use the existing occurrence/member endpoints according to
+the accepted role. Declining remains DELETE
+`/api/v1/calendars/{calendarId}/members/{yourUserId}`. A conditional status-only
+update cannot clear a revoked invitation's deleted timestamp or overwrite a role
+change. No migration or new dependency is required.
+
 ### Inviting a member
 
 `POST /api/v1/calendars/{calendarId}/members` with
