@@ -499,3 +499,73 @@ This first publishing increment supports the current one-time event model.
 CalDAV discovery (PROPFIND/REPORT), subscription creation/revocation, conditional
 synchronization, and external-client interoperability remain to be implemented.
 Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
+
+
+## Two-way CalDAV
+
+The CalDAV endpoint is `/caldav/`, discovered through `/.well-known/caldav`.
+It exposes existing owned and active shared calendars, with the same viewer/editor/
+owner event permissions as REST. Calendar creation, settings, and sharing stay in
+the web application. Google Calendar integration is outside scope.
+
+Use the frontend's **Connect a calendar app** panel to generate one app password
+per device. `GET/POST /api/v1/caldav-credentials` list/create credentials;
+`DELETE /api/v1/caldav-credentials/{id}` revokes only the caller's credential.
+The generated ID is the CalDAV username, and the random password is returned once.
+Only its SHA-256 hash is stored. Credentials use HTTP Basic on CalDAV routes only;
+phone connections must use HTTPS. Browser JWTs and identity-provider passwords
+are not device credentials. Revocation blocks subsequent requests, without
+removing copies already downloaded to a phone.
+
+The server supports OPTIONS, PROPFIND (Depth 0/1), calendar-query and
+calendar-multiget REPORT, GET/HEAD, PUT, and DELETE. Collections advertise only
+VEVENT and the supported reports. Clients compare stable ETags/collection tags;
+RFC 6578 sync tokens are not advertised. GET supports If-None-Match. Updating or
+deleting an existing event requires If-Match; stale writes return 412 and absent
+conditions return 428. Creates may use If-None-Match: *. Resource creation returns
+201 and Location; clients must GET the normalized representation for its ETag.
+
+Migration V8 adds app-password records and stable resource/UID mappings. Existing
+web-created events use `{eventId}.ics` and `{eventId}@calfinity`; phone-created
+objects keep the client's filename and UID. Both routes modify the same events.
+Soft-deleted events disappear from listings, allowing client-side deletion detection.
+Calendar-level write locks serialize CalDAV resource/metadata changes; existing
+optimistic event locking detects concurrent REST edits. iCal4j parses iCalendar
+instead of a custom line parser. Size limits and XXE-disabled XML parsing apply.
+
+Supported writes match the existing event model: Gregorian timed/all-day events,
+optional ends, and bounded daily/weekly/selected-weekday/monthly series. Counts
+include the first event and UNTIL is inclusive. Selected weekdays include the
+starting weekday. The configured maximum (500 by default) applies to the entire
+series. Unbounded rules, recurrence exceptions/single-instance edits, arbitrary
+RRULE selectors, scheduling, and tasks are rejected rather than silently changed.
+Converted non-Gregorian events are displayed at their Gregorian dates. Metadata
+edits preserve the original source calendar/dates; changing their dates or adding
+recurrence through a phone is rejected. Their metadata updates require conversion
+PR #27's EventService changes. Floating times use UTC; named zones must be supported Java/IANA zone IDs.
+iCalendar uses second precision. Extra device properties and alarms are retained
+when a web edit changes the supported fields. Calendar write operations through
+CalDAV do not create event invitations or send scheduling messages.
+
+Deploy the backend with V8 before deploying the frontend setup panel. Apply conversion PR #27's V7 migration before V8. Route
+`/caldav/**` and `/.well-known/caldav` to the backend, preserving Authorization,
+Depth, If-Match/If-None-Match and WebDAV methods. CalDAV is stateless and needs no
+background sync job; clients choose refresh timing. Vite proxies these paths in
+local development, but a phone needs a reachable HTTPS server.
+
+Apple setup: add an Other/CalDAV account and use the displayed server and generated
+credentials. Android setup: use DAVx5 URL/username login, then select the discovered
+calendars for synchronization with the Android calendar app. Device setup guides:
+https://support.apple.com/en-ie/guide/iphone/ipha0d932e96/26/ios/26 and
+https://manual.davx5.com/accounts_collections.html.
+
+The submitted testing document excludes third-party synchronization. Added tests
+cover credential ownership/revocation, discovery, CRUD in both directions, stale
+ETags, viewer/editor/removed/deleted access, recurrence/date round trips, range
+queries, XML safety, payload limits, and preservation of device metadata. Run
+`./mvnw --batch-mode clean verify`. Before claiming device compatibility, verify
+on both iPhone Apple Calendar and Android DAVx5: discovery, web-to-phone and
+phone-to-web create/edit/delete, whole-series edits, read-only membership, stale
+writes, and revoked app passwords. Actual device verification remains a manual step.
+Protocol references: https://www.rfc-editor.org/rfc/rfc4791 and
+https://www.rfc-editor.org/rfc/rfc6764.

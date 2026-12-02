@@ -41,12 +41,12 @@ public final class ICalendarWriter {
         return output.toString();
     }
 
-    private static String escape(String text) {
+    public static String escape(String text) {
         return text.replace("\\", "\\\\").replace("\r\n", "\n").replace("\r", "\n")
                 .replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,");
     }
 
-    private static void line(StringBuilder output, String value) {
+    public static void line(StringBuilder output, String value) {
         int bytes = 0;
         for (int offset = 0; offset < value.length();) {
             int codePoint = value.codePointAt(offset);
