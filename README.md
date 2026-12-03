@@ -1,4 +1,24 @@
-# Locationlens backend
+# Calfinity Backend
+
+Calfinity is a web-based calendar application for personal and shared calendars,
+one-time and recurring events, and events entered in Gregorian, Hijri, or Malayalam
+dates. This Spring Boot backend stores source dates in PostgreSQL, converts their
+occurrences for Gregorian display, enforces calendar roles, authenticates users
+through Keycloak, and provides REST, iCalendar, and CalDAV access for the React
+frontend and external calendar clients.
+
+## Project 2 release
+
+- [Live backend (GCP)](https://calfinity-backend-760370691478.us-east1.run.app)
+- [Live application (GCP)](https://calfinity-frontend-760370691478.us-east1.run.app)
+- [Project 2 Report (GitHub Pages)](https://bp4k.github.io/calfinity-backend/)
+- [Release Notes](RELEASE_NOTES.md)
+- [Install Guide](INSTALL_GUIDE.md)
+
+The report is a work-in-progress placeholder in [docs/index.md](docs/index.md).
+Publish it from `main` / `docs` after this documentation PR is merged; see
+[report publishing](INSTALL_GUIDE.md#project-2-report-github-pages). The final report
+and device-verification results still need to be completed by the team.
 
 ## Current user API
 
@@ -51,7 +71,9 @@ Login JSON and callback fragments now include an optional `refresh_token` alongs
 `access_token`, `token_type`, and `expires_in`. The validated frontend callback
 receives credentials after `#`, keeping them out of HTTP request URLs. The frontend
 must consume the fragment and remove it from history immediately. Token responses
-use `Cache-Control: no-store`; credentials must remain in browser memory.
+use `Cache-Control: no-store`. The current frontend keeps an active in-memory
+session and mirrors credentials to localStorage for reload recovery; sign-out
+clears that saved session. Treat browser storage as sensitive.
 
 `POST /api/v1/session/refresh` accepts `{"refresh_token":"..."}` and returns the
 same token shape, including the rotated refresh token. It uses the existing
@@ -296,7 +318,8 @@ always `sourceStart` itself.
 
 $${\color{red}\textbf{MONTHLY: a month without the start's day (for example, the 31st in April) is skipped, and does not count towards occurrenceCount.}}$$
 
-$${\color{red}\textbf{All-day occurrences run from 00:00:00 to 23:59:59 on their last day (in timeZone), not to midnight the next day.}}$$
+All-day occurrences use floating UTC-midnight dates with an exclusive end,
+matching saved events and calendar exports.
 
 `time` is `HH:mm` or `HH:mm:ss` (24-hour), required for timed events and
 ignored for all-day events and for `endDate`. Timed occurrences keep their
@@ -520,9 +543,9 @@ the occurrence endpoint. Responses are private and must not be cached.
 
 Exports use stable event IDs, UTC timed values, date-only all-day values with
 exclusive ends, escaped text, CRLF, and UTF-8-aware 75-octet line folding.
-This first publishing increment supports the current one-time event model.
-CalDAV discovery (PROPFIND/REPORT), subscription creation/revocation, conditional
-synchronization, and external-client interoperability remain to be implemented.
+Exports include one-time events and expanded saved recurrence. Read-only
+subscriptions and the separate CalDAV protocol are implemented; external-device
+acceptance remains pending as listed in the Release Notes.
 Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
 
 
