@@ -47,8 +47,8 @@ other if using the existing full-stack helper.
 ```
 
 This compiles, runs tests, packages the executable application, and checks coverage.
-The application is `target/locationlens-0.0.1-SNAPSHOT.jar`; `locationlens` is the
-existing Maven artifact name. Coverage is at `target/site/jacoco/index.html`.
+The executable application JAR is generated in `target/`. Coverage is at
+`target/site/jacoco/index.html`.
 Generated `target/` output must not be committed.
 
 ## Installation and configuration
@@ -103,9 +103,10 @@ upload directory is required; persistent application data belongs in PostgreSQL.
 After loading the variables and starting PostgreSQL and Keycloak:
 
 ```bash
-java -jar target/locationlens-0.0.1-SNAPSHOT.jar
+java -jar target/*.jar
 ```
 
+After a clean build, `target/*.jar` matches the single executable JAR.
 For development, `./mvnw spring-boot:run` is equivalent. Open
 http://localhost:8080 for the backend root; it is not the calendar UI. Open the
 frontend at http://localhost:5173 after starting it. A request to `/api/v1/calendars`
