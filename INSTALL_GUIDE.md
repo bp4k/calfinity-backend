@@ -171,7 +171,8 @@ Preserve `/api/**`, `/oauth2/**`, `/login/oauth2/**`, `/caldav/**`, and
 `/.well-known/caldav` if placing a proxy in front. Do not strip WebDAV methods,
 Authorization, Depth, or conditional headers. Run Flyway before depending on new
 schema-backed features, then verify sign-in, event CRUD, roles, exports, and session
-refresh. Phone compatibility still needs the release checklist.
+refresh. iPhone two-way sync is confirmed by a teammate; Android/DAVx5 and the
+remaining device checks still need the release checklist.
 
 References: [Cloud Run deployment flags](https://docs.cloud.google.com/sdk/gcloud/reference/run/deploy)
 and [Cloud SQL Java connection setup](https://docs.cloud.google.com/sql/docs/postgres/connect-run).
@@ -191,7 +192,8 @@ needed. Future merged edits to `docs/index.md` update the same URL.
 The assignment requires roughly 12-15 pages of team-written content, captioned
 figures/tables, exact code evidence, and an Agentic AI Workflow Report link. The
 team must supply its own analysis, reflections, contribution claims, and measured
-results. CalDAV device results are explicitly marked **PENDING** in the report and
+results. The report records confirmed iPhone two-way sync, with Android/DAVx5
+and the remaining device checks still marked **PENDING**. See the
 [Release Notes](RELEASE_NOTES.md#pending-device-verification---fill-in-before-final-release).
 
 Reference: [GitHub Pages branch publishing](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).

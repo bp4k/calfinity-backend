@@ -18,7 +18,8 @@ frontend and external calendar clients.
 The report is a work-in-progress placeholder in [docs/index.md](docs/index.md).
 Publish it from `main` / `docs` after this documentation PR is merged; see
 [report publishing](INSTALL_GUIDE.md#project-2-report-github-pages). The final report
-and device-verification results still need to be completed by the team.
+and supporting device evidence still need to be completed by the team. iPhone
+two-way sync is confirmed; Android/DAVx5 and the remaining device checks are pending.
 
 ## Current user API
 
@@ -504,8 +505,9 @@ the occurrence endpoint. Responses are private and must not be cached.
 Exports use stable event IDs, UTC timed values, date-only all-day values with
 exclusive ends, escaped text, CRLF, and UTF-8-aware 75-octet line folding.
 Exports include one-time events and expanded saved recurrence. Read-only
-subscriptions and the separate CalDAV protocol are implemented; external-device
-acceptance remains pending as listed in the Release Notes.
+subscriptions and the separate CalDAV protocol are implemented. iPhone two-way
+sync is confirmed; Android/DAVx5 and the remaining device checks are pending,
+as listed in the Release Notes.
 Standards: https://www.rfc-editor.org/rfc/rfc5545 and https://www.rfc-editor.org/rfc/rfc4791.
 
 
@@ -571,10 +573,11 @@ The submitted testing document excludes third-party synchronization. Added tests
 cover credential ownership/revocation, discovery, CRUD in both directions, stale
 ETags, viewer/editor/removed/deleted access, recurrence/date round trips, range
 queries, XML safety, payload limits, and preservation of device metadata. Run
-`./mvnw --batch-mode clean verify`. Before claiming device compatibility, verify
-on both iPhone Apple Calendar and Android DAVx5: discovery, web-to-phone and
-phone-to-web create/edit/delete, whole-series edits, read-only membership, stale
-writes, and revoked app passwords. Actual device verification remains a manual step.
+`./mvnw --batch-mode clean verify`. A teammate confirmed successful synchronization
+from iPhone to Calfinity and from Calfinity to iPhone. Android/DAVx5 verification
+is still pending. Complete the remaining device checklist for detailed CRUD,
+whole-series edits, read-only membership, stale writes, and revoked app passwords;
+the reported general sync test does not supply those individual results.
 Protocol references: https://www.rfc-editor.org/rfc/rfc4791 and
 https://www.rfc-editor.org/rfc/rfc6764.
 
@@ -610,11 +613,14 @@ RDATEs, not a Gregorian RRULE and not just the first occurrence. Date/metadata e
 to these recurring resources are rejected through CalDAV; edit them as whole series
 in the web application. CalDAV DELETE still removes the whole event/series under
 the existing permissions and ETag rules. One-time non-Gregorian metadata editing
-retains its existing behavior. Real phone interoperability remains a manual check.
+retains its existing behavior. These specific non-Gregorian phone scenarios still
+need manual verification beyond the confirmed general iPhone two-way sync test.
 
 Tests compare preview with persisted range reads for timed/all-day series in both
 source systems; cover count/until/interval, actual weekdays, Hijri short months and
 supported-year bounds, Malayalam day 32/year rollover, DST, microseconds, exports,
 editing/stale versions, deletion, and CalDAV projection. Java 21 `./mvnw --batch-mode
 clean verify` retains the existing coverage gates. Tests use H2 and mocked JWTs;
-a real PostgreSQL/Keycloak and iPhone/Android verification is still required.
+live PostgreSQL/Keycloak and specific non-Gregorian device scenarios require
+separate verification. General iPhone two-way sync is confirmed by the team;
+Android/DAVx5 verification remains pending.
