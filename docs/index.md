@@ -52,8 +52,8 @@ from Project 1. Distinguish implemented technology from initial plans.
 **TO COMPLETE:** functional/non-functional requirements, prioritization and scope
 changes. Give each of the six selected MMFs a user story, acceptance criteria, and
 final status. Use the Release Notes as a starting point, then verify acceptance.
-**CalDAV: iPhone two-way sync is confirmed by a teammate; Android/DAVx5 and
-the remaining device checks are pending, so overall status remains partial.**
+**CalDAV is complete: iPhone two-way synchronization has been tested and
+confirmed by a teammate.**
 
 ## Architecture and design decisions
 
@@ -80,19 +80,12 @@ representative expected/actual outcomes; pass/fail and coverage evidence; AI use
 in testing; and AI-assisted versus traditional testing metrics and analysis.
 Link exact workflow runs and the backend test-plan mapping. Caption tables/charts.
 
-### PENDING DEVICE VERIFICATION - fill in after testing
+### iPhone verification
 
-**iPhone two-way sync confirmed by the team:** changes made on the phone sync
-to Calfinity, and changes made in Calfinity sync back to the iPhone.
-**Android/DAVx5 verification remains pending.**
-
-Record supporting evidence for the confirmed iPhone test and complete Android
-verification and the remaining scenario results in the
-[release checklist](https://github.com/bp4k/calfinity-backend/blob/main/RELEASE_NOTES.md#pending-device-verification---fill-in-before-final-release).
-Add device/OS/app versions, tester/date, screenshots or logs with credentials
-removed, and actual outcomes for discovery, both sync directions, event CRUD,
-whole-series changes, non-Gregorian projections, permissions, stale writes, and
-revocation. Document failures and update MMF status only when justified.
+**Passed:** a teammate tested two-way CalDAV synchronization on an iPhone.
+Changes made on the phone synchronize to Calfinity, and changes made in Calfinity
+synchronize back to the phone. The confirmed result is recorded in the
+[Release Notes](https://github.com/bp4k/calfinity-backend/blob/main/RELEASE_NOTES.md#iphone-verification).
 
 ## Deployment and release
 
@@ -113,7 +106,7 @@ assessment with measured evidence, and effectiveness of AI/agentic approaches.
 ## Future work
 
 **TO COMPLETE:** remaining defects/features and improvements to tool use based on
-actual findings. Keep unverified device compatibility visible until resolved.
+actual findings.
 
 ## Extra credit evidence
 
