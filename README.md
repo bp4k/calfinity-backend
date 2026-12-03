@@ -332,10 +332,9 @@ All errors are **400**: missing fields, an unsupported calendar system, an
 unknown time zone, an impossible date, a bad or missing time, an end before
 its start, an invalid rule, a rule with no end, or too many occurrences.
 
-The most occurrences one preview may produce is set by
-`net.bp4k.locationlens.recurrence.max-occurrences` in `application.properties`,
-read from the `RECURRENCE_MAX_OCCURRENCES` environment variable (default
-**500**). A rule that would produce more is rejected with 400.
+The `RECURRENCE_MAX_OCCURRENCES` environment variable sets the maximum number
+of occurrences in a preview (default **500**). A rule that would produce more
+is rejected with 400.
 
 ## Calendar persistence
 
@@ -352,52 +351,13 @@ calendar and its memberships remain in the database but are excluded from
 normal reads. Active personal calendars are unique per owner.
 Hibernate validates the schema at startup instead of creating or modifying
 production tables.
-# LocationLens
-## Command to start and run Docker
 
-```
-docker run -p 127.0.0.1:8084:8080 \
-  -e KC_BOOTSTRAP_ADMIN_USERNAME=admin \
-  -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
-  -v kcdata:/opt/keycloak/data \
-  --name keycloak \
-  quay.io/keycloak/keycloak:26.7.4 start-dev
-```
+## Local setup
 
-1. Go to localhost:8084 in your browser and login with admin/admin.
-1. Click on Manage Realms -- Create Realm.
-1. Type realm name as `locationlens`.
-1. click create
-1. Ensure the current realm is locationlens
-1. Go to Users -- create a new user. I am using linus, linus@example.com,
-Linus Sebastian
-1. Click on the Credentials tab -- Set Password, and set a password. Disable
-temporary. I used 11111 as a very secure and totally not easy to guess password.
-1. Now select Clients, Create client. Name it locationlens, type OIDC (which is
-OAuth2)
-1. Enable Client authentication, click on next
-1. Valid redirect uri: http://localhost:8080/login/oauth2/code/common-idp
-1. The client ID is locationlens, client secret is found under credentials tab.
-
-create .env file:
-```
-IDP_CLIENT_ID=<clientid>
-IDP_CLIENT_SECRET=<clientsecret>
-IDP_URI=http://localhost:8084/realms/locationlens
-```
-
-run:
-```
-set -a
-. .env
-set +a
-```
-
-now run the app
-
-```
-./mvnw spring:run
-```
+Use the [Calfinity Install Guide](INSTALL_GUIDE.md) for database, Keycloak,
+environment-variable, build, and run instructions. The frontend's
+[local development guide](https://github.com/bp4k/calfinity-frontend/blob/main/LOCALDEV.md)
+also provides a helper for starting the full Calfinity stack.
 
 ## Event persistence foundation
 
