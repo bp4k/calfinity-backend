@@ -4,7 +4,9 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.hamcrest.Matchers.hasSize;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -105,6 +107,28 @@ class EventControllerTest {
                 .with(jwt().jwt(token -> token.subject("owner"))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].eventId").value(id))
                 .andExpect(jsonPath("$[0].gregorianStart").value("2026-11-30T14:00:00Z"));
+    }
+
+    @Test
+    void loadsOneHundredStoredEventsWithinTwoSecondsOnEachRequest() throws Exception {
+        for (int index = 1; index <= 100; index++) {
+            Map<String, Object> request = input();
+            request.put("title", "Meeting " + index);
+            create("owner", request);
+        }
+        entityManager.flush();
+
+        // BB-18 API portion: measure five reads after seeding the isolated database.
+        for (int attempt = 1; attempt <= 5; attempt++) {
+            entityManager.clear();
+            int load = attempt;
+            assertTimeout(Duration.ofSeconds(2), () -> mvc.perform(
+                    get("/api/v1/calendars/" + calendar.getId() + "/occurrences")
+                            .param("start", "2026-11-30T00:00:00Z").param("end", "2026-12-01T00:00:00Z")
+                            .with(jwt().jwt(token -> token.subject("owner"))))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$", hasSize(100))),
+                    () -> "Calendar occurrence load " + load + " exceeded two seconds");
+        }
     }
 
     @Test
