@@ -52,7 +52,8 @@ from Project 1. Distinguish implemented technology from initial plans.
 **TO COMPLETE:** functional/non-functional requirements, prioritization and scope
 changes. Give each of the six selected MMFs a user story, acceptance criteria, and
 final status. Use the Release Notes as a starting point, then verify acceptance.
-**CalDAV is partial until the device checks below are completed.**
+**CalDAV: iPhone two-way sync is confirmed by a teammate; Android/DAVx5 and
+the remaining device checks are pending, so overall status remains partial.**
 
 ## Architecture and design decisions
 
@@ -81,8 +82,12 @@ Link exact workflow runs and the backend test-plan mapping. Caption tables/chart
 
 ### PENDING DEVICE VERIFICATION - fill in after testing
 
-**NOT YET VERIFIED on either iPhone Apple Calendar or Android/DAVx5.**
-Complete both device rows in the
+**iPhone two-way sync confirmed by the team:** changes made on the phone sync
+to Calfinity, and changes made in Calfinity sync back to the iPhone.
+**Android/DAVx5 verification remains pending.**
+
+Record supporting evidence for the confirmed iPhone test and complete Android
+verification and the remaining scenario results in the
 [release checklist](https://github.com/bp4k/calfinity-backend/blob/main/RELEASE_NOTES.md#pending-device-verification---fill-in-before-final-release).
 Add device/OS/app versions, tester/date, screenshots or logs with credentials
 removed, and actual outcomes for discovery, both sync directions, event CRUD,
