@@ -1,0 +1,2287 @@
+{
+  "measured_at": "2026-12-04",
+  "frontend_release_commit": "7073950e0b783c0a5f34e46d51298b3846c7ab5b",
+  "backend_release_commit": "a8e24274fdeba6437985977b3fdde201c21d1678",
+  "release_ci": {
+    "backend": {
+      "url": "https://github.com/bp4k/calfinity-backend/actions/runs/47027928963",
+      "tests": 536,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "maven_total_seconds": 31.035
+    },
+    "frontend": {
+      "url": "https://github.com/bp4k/calfinity-frontend/actions/runs/47027978978",
+      "tests": 289,
+      "test_files": 24,
+      "vitest_duration_seconds": 100.96
+    },
+    "selenium": {
+      "url": "https://github.com/bp4k/calfinity-frontend/actions/runs/47027978875/attempts/2",
+      "tests": 7,
+      "unittest_seconds": 22.829,
+      "backend_commit": "e36d825959b7a128cc654571a26fd25ebae2f206",
+      "loads_seconds": [0.233, 0.221, 0.209, 0.186, 0.206],
+      "earlier_attempt": "BB-05 timeout; rerun passed without a code change"
+    }
+  },
+  "reproduced_backend_release": {
+    "coverage": {
+      "INSTRUCTION": {
+        "missed": 415,
+        "covered": 9766
+      },
+      "BRANCH": {
+        "missed": 156,
+        "covered": 859
+      },
+      "LINE": {
+        "missed": 39,
+        "covered": 1707
+      },
+      "COMPLEXITY": {
+        "missed": 161,
+        "covered": 805
+      },
+      "METHOD": {
+        "missed": 13,
+        "covered": 439
+      },
+      "CLASS": {
+        "missed": 0,
+        "covered": 80
+      }
+    },
+    "tests": 536,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "mcdc_tests": 86,
+    "suite_seconds_sum": 32.748,
+    "classes": [
+      {
+        "name": "CalendarEntity",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 3,
+            "covered": 77
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 1,
+            "covered": 30
+          },
+          "COMPLEXITY": {
+            "missed": 3,
+            "covered": 16
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 15
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrenceRuleConverter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 25
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 4
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 6
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 4
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SourceDate",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 30
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 12
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 6
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventEntity",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 4,
+            "covered": 137
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 54
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 30
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 30
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UserEntity",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 6,
+            "covered": 41
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 2
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 18
+          },
+          "COMPLEXITY": {
+            "missed": 4,
+            "covered": 7
+          },
+          "METHOD": {
+            "missed": 2,
+            "covered": 7
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarSubscription",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 27
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 11
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 5
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarMembershipEntity",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 10,
+            "covered": 76
+          },
+          "BRANCH": {
+            "missed": 3,
+            "covered": 3
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 29
+          },
+          "COMPLEXITY": {
+            "missed": 3,
+            "covered": 14
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 14
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "HijriConverter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 90
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 15
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 7
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarConverter",
+        "counters": {}
+      },
+      {
+        "name": "MonthlyHijriRecurrence",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 36
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 7
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 3
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "GregorianRecurrence",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 285
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 58
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 63
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 36
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "GregorianConverter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 76
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 12
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 7
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "ICalendarWriter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 212
+          },
+          "BRANCH": {
+            "missed": 1,
+            "covered": 17
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 41
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 12
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 4
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "MalayalamConverter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 165
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 26
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 12
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "ValidationResult",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "GregorianDate",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 17,
+            "covered": 283
+          },
+          "BRANCH": {
+            "missed": 5,
+            "covered": 29
+          },
+          "LINE": {
+            "missed": 6,
+            "covered": 73
+          },
+          "COMPLEXITY": {
+            "missed": 5,
+            "covered": 28
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 16
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "StoredEventOccurrenceSource",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 26,
+            "covered": 254
+          },
+          "BRANCH": {
+            "missed": 5,
+            "covered": 23
+          },
+          "LINE": {
+            "missed": 6,
+            "covered": 45
+          },
+          "COMPLEXITY": {
+            "missed": 4,
+            "covered": 18
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 8
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventService$InvalidEventException",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 11
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 4
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarPermissionService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 161
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 14
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 39
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 23
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 16
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UserDirectory",
+        "counters": {}
+      },
+      {
+        "name": "CalendarConversionService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 58
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 2
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 12
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 7
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventOccurrenceSource",
+        "counters": {}
+      },
+      {
+        "name": "EventService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 18,
+            "covered": 704
+          },
+          "BRANCH": {
+            "missed": 9,
+            "covered": 95
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 124
+          },
+          "COMPLEXITY": {
+            "missed": 10,
+            "covered": 57
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 14
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "DatabaseUserDirectory",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 84
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 10
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 24
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 11
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrenceService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 689
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 96
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 127
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 62
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 14
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SharingService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 457
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 42
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 116
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 46
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 25
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "TokenResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 7,
+            "covered": 17
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 2
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "InvitationResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UpdateCalendarRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SourceDateDto",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CreateEventRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 33
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UserResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "ErrorResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 39
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CreateCalendarRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UpdateEventRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 60
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 2
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "InviteMemberRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "ChangeMemberRoleRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 6
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrenceRuleDto",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 18
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "MeResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 18
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrencePreviewRequest",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 21
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventOccurrenceResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 50
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "MembershipResponse",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 26
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "Application",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 5,
+            "covered": 3
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarRepository",
+        "counters": {}
+      },
+      {
+        "name": "CalendarSubscriptionRepository",
+        "counters": {}
+      },
+      {
+        "name": "CalendarMembershipRepository",
+        "counters": {}
+      },
+      {
+        "name": "UserRepository",
+        "counters": {}
+      },
+      {
+        "name": "EventRepository",
+        "counters": {}
+      },
+      {
+        "name": "InvitationController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 30
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 5
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 4
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 4
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "BrowserSessionController$Request",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 8
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 2
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarSubscriptionController$CreatedSubscription",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 61
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 16
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 6
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 6
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SampleController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 4,
+            "covered": 3
+          },
+          "LINE": {
+            "missed": 2,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 2,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 2,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrenceController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 13
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 4
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 2
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "BrowserSessionController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 3,
+            "covered": 287
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 24
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 51
+          },
+          "COMPLEXITY": {
+            "missed": 2,
+            "covered": 18
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 7
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UserController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 108
+          },
+          "BRANCH": {
+            "missed": 3,
+            "covered": 11
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 15
+          },
+          "COMPLEXITY": {
+            "missed": 3,
+            "covered": 9
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "AuthController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 1,
+            "covered": 99
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 14
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 26
+          },
+          "COMPLEXITY": {
+            "missed": 2,
+            "covered": 11
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 12,
+            "covered": 114
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 6
+          },
+          "LINE": {
+            "missed": 1,
+            "covered": 20
+          },
+          "COMPLEXITY": {
+            "missed": 3,
+            "covered": 12
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 9
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarSubscriptionController$Subscription",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SharingController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 105
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 19
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 8
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 8
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarSubscriptionController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 11,
+            "covered": 165
+          },
+          "BRANCH": {
+            "missed": 2,
+            "covered": 4
+          },
+          "LINE": {
+            "missed": 4,
+            "covered": 33
+          },
+          "COMPLEXITY": {
+            "missed": 2,
+            "covered": 10
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 9
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "OccurrenceController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 18,
+            "covered": 165
+          },
+          "BRANCH": {
+            "missed": 8,
+            "covered": 16
+          },
+          "LINE": {
+            "missed": 3,
+            "covered": 38
+          },
+          "COMPLEXITY": {
+            "missed": 7,
+            "covered": 14
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 7
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavStore$ObjectData",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 18
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 134,
+            "covered": 1357
+          },
+          "BRANCH": {
+            "missed": 48,
+            "covered": 146
+          },
+          "LINE": {
+            "missed": 4,
+            "covered": 158
+          },
+          "COMPLEXITY": {
+            "missed": 45,
+            "covered": 81
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 26
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavService$Saved",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavService",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 53,
+            "covered": 663
+          },
+          "BRANCH": {
+            "missed": 22,
+            "covered": 72
+          },
+          "LINE": {
+            "missed": 1,
+            "covered": 78
+          },
+          "COMPLEXITY": {
+            "missed": 21,
+            "covered": 49
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 22
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavStore$Created",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavSecurity",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 135
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 14
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 9
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 9
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavCalendar",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 77,
+            "covered": 1045
+          },
+          "BRANCH": {
+            "missed": 35,
+            "covered": 109
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 127
+          },
+          "COMPLEXITY": {
+            "missed": 36,
+            "covered": 56
+          },
+          "METHOD": {
+            "missed": 1,
+            "covered": 19
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavStore",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 6,
+            "covered": 252
+          },
+          "BRANCH": {
+            "missed": 1,
+            "covered": 3
+          },
+          "LINE": {
+            "missed": 1,
+            "covered": 27
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 14
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 13
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavSecurity$1",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 72
+          },
+          "BRANCH": {
+            "missed": 3,
+            "covered": 5
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 12
+          },
+          "COMPLEXITY": {
+            "missed": 3,
+            "covered": 4
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 3
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavController$Target",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 19
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 2
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 3
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 2
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavService$Resource",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 21
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavCredentialController",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 40
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 5
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 4
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 4
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavStore$Credential",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 9
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalDavCalendar$Parsed",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 12
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 1
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "RecurrenceFrequency",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 27
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 5
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarSystem",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 21
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 4
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarType",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "EventStatus",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "MembershipStatus",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 15
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 3
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 1
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 1
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "CalendarRole",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 43
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 5
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 10
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 6
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 3
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "IdpTokenRelaySuccessHandler",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 151
+          },
+          "BRANCH": {
+            "missed": 1,
+            "covered": 11
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 47
+          },
+          "COMPLEXITY": {
+            "missed": 1,
+            "covered": 10
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 5
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "UserProvisioningFilter",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 44
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 6
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 15
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 6
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 3
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      },
+      {
+        "name": "SecurityConfig",
+        "counters": {
+          "INSTRUCTION": {
+            "missed": 0,
+            "covered": 206
+          },
+          "BRANCH": {
+            "missed": 0,
+            "covered": 2
+          },
+          "LINE": {
+            "missed": 0,
+            "covered": 43
+          },
+          "COMPLEXITY": {
+            "missed": 0,
+            "covered": 13
+          },
+          "METHOD": {
+            "missed": 0,
+            "covered": 12
+          },
+          "CLASS": {
+            "missed": 0,
+            "covered": 1
+          }
+        }
+      }
+    ]
+  },
+  "ablation_without_mcdc": {
+    "coverage": {
+      "INSTRUCTION": {
+        "missed": 464,
+        "covered": 9717
+      },
+      "BRANCH": {
+        "missed": 165,
+        "covered": 850
+      },
+      "LINE": {
+        "missed": 45,
+        "covered": 1701
+      },
+      "COMPLEXITY": {
+        "missed": 170,
+        "covered": 796
+      },
+      "METHOD": {
+        "missed": 13,
+        "covered": 439
+      },
+      "CLASS": {
+        "missed": 0,
+        "covered": 80
+      }
+    },
+    "tests": 450,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "suite_seconds_sum": 29.215
+  },
+  "commands": {
+    "release": "./mvnw --batch-mode verify (fresh release source archive)",
+    "ablation": "./mvnw --batch-mode clean test jacoco:report '-Dtest=*,!*McdcTest'"
+  },
+  "environment": "Windows 11, Java 21.0.12.1, Maven 3.9.16, JaCoCo 0.8.13, H2 test database; isolated v2.0 source archive outside OneDrive",
+  "limitations": [
+    "Ablation compares test selections, not human versus AI authorship.",
+    "Single execution per configuration; timing is descriptive, not a controlled performance estimate.",
+    "No measured human-only development-time control or AI speedup.",
+    "No frontend coverage percentage produced by release CI.",
+    "Selenium uses a pinned backend commit distinct from the backend release.",
+    "iPhone result was reported by a teammate; no device latency measured."
+  ],
+  "ai_workflow_original": {
+    "commit": "f5c9fdd25e67c29c8d20ee3c40a24122ac3d62aa",
+    "agents": 1,
+    "new_test_cases": 6,
+    "total_tests": 7,
+    "independent_oracle": ".NET UmAlQuraCalendar",
+    "source": "agentic-ai-workflow-report.pdf"
+  }
+}

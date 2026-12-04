@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 870" role="img" aria-label="UML sequence: save a recurring event and reload visible occurrences">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8" fill="#315779"/></marker><marker id="realization" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="white" stroke="#315779"/></marker></defs>
+<rect width="1200" height="870" fill="#f8fafc"/>
+<text x="30" y="35" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#15334a">UML sequence: save a recurring event and reload visible occurrences</text>
+<rect x="10" y="70" width="150" height="55" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="85.0" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">User</text>
+<line x1="85" y1="125" x2="85" y2="825" stroke="#91a4b5" stroke-dasharray="6 5"/>
+<rect x="210" y="70" width="150" height="55" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="285.0" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">EventEditor</text>
+<line x1="285" y1="125" x2="285" y2="825" stroke="#91a4b5" stroke-dasharray="6 5"/>
+<rect x="430" y="70" width="150" height="55" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="505.0" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">EventController</text>
+<line x1="505" y1="125" x2="505" y2="825" stroke="#91a4b5" stroke-dasharray="6 5"/>
+<rect x="680" y="70" width="150" height="55" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="755.0" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">EventService</text>
+<line x1="755" y1="125" x2="755" y2="825" stroke="#91a4b5" stroke-dasharray="6 5"/>
+<rect x="985" y="70" width="150" height="55" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="1060.0" y="98" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">Repository / DB</text>
+<line x1="1060" y1="125" x2="1060" y2="825" stroke="#91a4b5" stroke-dasharray="6 5"/>
+<line x1="85" y1="165" x2="285" y2="165" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="185.0" y="155.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Enter source date, rule; Save</text>
+<line x1="285" y1="205" x2="505" y2="205" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="395.0" y="195.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">POST /api/v1/events + JWT</text>
+<line x1="505" y1="245" x2="755" y2="245" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="630.0" y="235.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">createEvent(subject, request)</text>
+<line x1="755" y1="285" x2="1060" y2="285" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="907.5" y="275.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Check current calendar / membership</text>
+<line x1="1060" y1="325" x2="755" y2="325" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="907.5" y="315.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Current role and calendar</text>
+<path d="M755,355 h95 v20 h-95" fill="none" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="761" y="349" text-anchor="start" font-family="Arial,sans-serif" font-size="13" font-weight="normal" fill="#15334a">Validate dates, zone and bounded rule</text>
+<line x1="755" y1="405" x2="1060" y2="405" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="907.5" y="395.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">saveAndFlush(source fields, rule)</text>
+<line x1="1060" y1="445" x2="755" y2="445" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="907.5" y="435.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Persisted event + version</text>
+<line x1="755" y1="485" x2="505" y2="485" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="630.0" y="475.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">EventResponse</text>
+<line x1="505" y1="525" x2="285" y2="525" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="395.0" y="515.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">201 / saved event</text>
+<line x1="285" y1="565" x2="505" y2="565" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="395.0" y="555.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">GET calendar occurrences [start, end)</text>
+<line x1="505" y1="605" x2="755" y2="605" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="630.0" y="595.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Occurrence source: read + expand</text>
+<line x1="755" y1="645" x2="1060" y2="645" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="907.5" y="635.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Read active event definitions</text>
+<line x1="1060" y1="685" x2="755" y2="685" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="907.5" y="675.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Source dates and recurrence</text>
+<line x1="755" y1="725" x2="285" y2="725" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="520.0" y="715.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Gregorian instants + source dates</text>
+<line x1="285" y1="765" x2="85" y2="765" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrow)"/>
+<text x="185.0" y="755.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Render saved occurrences</text>
+<text x="600" y="850" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">OccurrenceController and StoredEventOccurrenceSource are collapsed into the read path; validation failures do not persist.</text>
+</svg>
