@@ -108,7 +108,7 @@ class RecurrenceControllerTest {
     // H5
     @Test
     void unknownEnumNamesAreBadRequest() throws Exception {
-        mockMvc.perform(signedIn(previewRequest(weeklyBody("GREGORIAN", "YEARLY", 2))))
+        mockMvc.perform(signedIn(previewRequest(weeklyBody("GREGORIAN", "FORTNIGHTLY", 2))))
                 .andExpect(status().isBadRequest());
         String badWeekday = weeklyBody("GREGORIAN", "SELECTED_DAYS", 2)
                 .replace("\"daysOfWeek\": []", "\"daysOfWeek\": [\"FUNDAY\"]");

@@ -14,7 +14,7 @@ class CalDavCalendarTest {
     private static String ics(String lines) {
         return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:test\r\nDTSTAMP:20270401T000000Z\r\nSUMMARY:Example\r\n"+lines+"END:VEVENT\r\nEND:VCALENDAR\r\n";
     }
-    @ParameterizedTest @ValueSource(strings={"DAILY","WEEKLY","MONTHLY","SELECTED_DAYS"})
+    @ParameterizedTest @ValueSource(strings={"DAILY","WEEKLY","MONTHLY","SELECTED_DAYS","YEARLY"})
     void serializesAndReadsEverySupportedRule(String name) {
         RecurrenceFrequency frequency=RecurrenceFrequency.valueOf(name);
         Set<java.time.DayOfWeek> days=frequency==RecurrenceFrequency.SELECTED_DAYS ? Set.of(java.time.DayOfWeek.MONDAY,java.time.DayOfWeek.FRIDAY) : null;
@@ -56,7 +56,7 @@ class CalDavCalendarTest {
         assertEquals("UTC",floating.timeZone()); assertNull(floating.sourceEnd());
     }
     @ParameterizedTest @ValueSource(strings={
-        "RRULE:FREQ=YEARLY;COUNT=3", "RRULE:FREQ=MONTHLY;BYDAY=1MO;COUNT=3", "RRULE:FREQ=DAILY;COUNT=3;BYHOUR=10",
+        "RRULE:FREQ=MONTHLY;BYDAY=1MO;COUNT=3", "RRULE:FREQ=DAILY;COUNT=3;BYHOUR=10",
         "RRULE:FREQ=MONTHLY;BYMONTHDAY=6;COUNT=3", "RRULE:FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=MO,FR;COUNT=3",
         "RDATE:20270406T100000Z", "RECURRENCE-ID:20270405T100000Z", "DURATION:-PT1H", "STATUS:CANCELLED"
     })
