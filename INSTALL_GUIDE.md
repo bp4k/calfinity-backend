@@ -178,21 +178,20 @@ and [Cloud SQL Java connection setup](https://docs.cloud.google.com/sql/docs/pos
 
 ## Project 2 Report (GitHub Pages)
 
-The shared report URL is https://bp4k.github.io/calfinity-backend/. The editable
-placeholder is [docs/index.md](docs/index.md); it contains navigation and section
-prompts, not a completed report. Do not submit the placeholder as the final report.
+The shared report URL is https://bp4k.github.io/calfinity-backend/. Edit
+[docs/index.md](docs/index.md) for report content. The custom layout is in
+`docs/_layouts/default.html`; diagrams, measurements, and the supplied Agentic AI
+Workflow Report are in `docs/assets/`.
 
-After merging this PR, an administrator should open **Settings > Pages**, choose
-**Deploy from a branch**, select **main** and **/docs**, and save. Once the Pages
-build succeeds, verify the report URL in a signed-out browser so the instruction
-team can access it. If Pages was already configured to these values, no reset is
-needed. Future merged edits to `docs/index.md` update the same URL.
+Pages is configured to deploy from **main** and **/docs**. After merging a report
+PR, wait for the Pages build and check the public URL. No application deployment
+or release retagging is needed. If configuring a new repository, open **Settings >
+Pages**, choose **Deploy from a branch**, select **main** and **/docs**, and save.
 
-The assignment requires roughly 12-15 pages of team-written content, captioned
-figures/tables, exact code evidence, and an Agentic AI Workflow Report link. The
-team must supply its own analysis, reflections, contribution claims, and measured
-results. The report records the passed iPhone two-way CalDAV synchronization
-test. See the [Release Notes](RELEASE_NOTES.md#iphone-verification).
+Keep figure/table captions, section anchors, and release-pinned code links when
+editing. Record new measurements with their source revision and execution context;
+do not present estimates as measured results. Never include credentials, private
+calendar data, or secret-bearing screenshots in report assets.
 
 Reference: [GitHub Pages branch publishing](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site).
 

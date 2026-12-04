@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" role="img" aria-label="System architecture: shared event model across web and CalDAV">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8" fill="#315779"/></marker><marker id="realization" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="white" stroke="#315779"/></marker></defs>
+<rect width="1200" height="700" fill="#f8fafc"/>
+<text x="30" y="35" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#15334a">System architecture: shared event model across web and CalDAV</text>
+<rect x="30" y="95" width="300" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="180.0" y="123" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">Browser / React workspace</text>
+<text x="180.0" y="149" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Event editor and calendar views</text>
+<text x="180.0" y="171" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Typed API client / session state</text>
+<rect x="30" y="425" width="300" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="180.0" y="453" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">iPhone Calendar</text>
+<text x="180.0" y="479" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">CalDAV client</text>
+<text x="180.0" y="501" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">App credential over HTTPS</text>
+<rect x="455" y="95" width="330" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="620.0" y="123" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">Spring Boot REST boundary</text>
+<text x="620.0" y="149" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">JWT validation / controllers</text>
+<text x="620.0" y="171" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Services / ACL / validation</text>
+<rect x="455" y="425" width="330" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="620.0" y="453" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">CalDAV protocol boundary</text>
+<text x="620.0" y="479" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Discovery / REPORT / PUT / DELETE</text>
+<text x="620.0" y="501" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">iCalendar adapter / ETags</text>
+<rect x="855" y="95" width="300" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="1005.0" y="123" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">Keycloak / OIDC</text>
+<text x="1005.0" y="149" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Authorization-code login</text>
+<text x="1005.0" y="171" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">JWT issuer / refresh / revocation</text>
+<rect x="855" y="425" width="300" height="115" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="1005.0" y="453" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">PostgreSQL</text>
+<text x="1005.0" y="479" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Calendars / memberships / events</text>
+<text x="1005.0" y="501" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Source dates / rules / DAV metadata</text>
+<line x1="330" y1="150" x2="455" y2="150" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="392.5" y="140.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">JSON / bearer</text>
+<line x1="330" y1="480" x2="455" y2="480" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="392.5" y="470.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">WebDAV / ICS</text>
+<line x1="785" y1="150" x2="855" y2="150" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="820.0" y="140.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">OIDC</text>
+<line x1="620" y1="425" x2="620" y2="210" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="620.0" y="307.5" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">Reuse event and permission services</text>
+<line x1="785" y1="480" x2="855" y2="480" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="820.0" y="470.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">JPA / JDBC</text>
+<line x1="785" y1="205" x2="915" y2="425" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="800" y="310" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Transactional persistence</text>
+<text x="600" y="625" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="normal" fill="#15334a">Calendar conversion strategies preserve source dates; occurrence projection supplies Gregorian display instants.</text>
+</svg>

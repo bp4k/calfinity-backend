@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540" role="img" aria-label="Pattern 2: Repository separates event behavior from persistence">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8" fill="#315779"/></marker><marker id="realization" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="white" stroke="#315779"/></marker></defs>
+<rect width="1200" height="540" fill="#f8fafc"/>
+<text x="30" y="35" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#15334a">Pattern 2: Repository separates event behavior from persistence</text>
+<rect x="30" y="190" width="285" height="125" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="172.5" y="218" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">EventService</text>
+<text x="172.5" y="244" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Validates and authorizes</text>
+<text x="172.5" y="266" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">create / update / delete</text>
+<rect x="445" y="95" width="340" height="150" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="615.0" y="123" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">«interface» EventRepository</text>
+<text x="615.0" y="149" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">extends JpaRepository&lt;EventEntity, String&gt;</text>
+<text x="615.0" y="171" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">find active events in calendar</text>
+<text x="615.0" y="193" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">saveAndFlush()</text>
+<rect x="445" y="355" width="340" height="110" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="615.0" y="383" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">Spring Data JPA implementation</text>
+<text x="615.0" y="409" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Runtime-generated repository proxy</text>
+<text x="615.0" y="431" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Hibernate / persistence context</text>
+<rect x="900" y="355" width="260" height="110" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="1030.0" y="383" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">EventEntity / events table</text>
+<text x="1030.0" y="409" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Source dates / rule / version</text>
+<text x="1030.0" y="431" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">@Version optimistic lock</text>
+<line x1="315" y1="245" x2="445" y2="175" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="380.0" y="200.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">depends on interface</text>
+<line x1="615" y1="355" x2="615" y2="245" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#realization)"/>
+<text x="615.0" y="290.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">implements</text>
+<line x1="785" y1="410" x2="900" y2="410" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="842.5" y="400.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">maps / persists</text>
+</svg>
