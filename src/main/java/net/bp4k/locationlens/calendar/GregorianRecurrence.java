@@ -28,6 +28,8 @@ import net.bp4k.locationlens.enums.RecurrenceFrequency;
  *       {@code interval} months. A month without that day (for example,
  *       the 31st in April) is skipped, and does not count towards
  *       {@code count}.</li>
+ *   <li>{@code YEARLY}: the original month/day every {@code interval} years.
+ *       Years without that date are skipped without consuming the count.</li>
  *   <li>Generation stops once {@code count} dates are produced, the next
  *       date would be after {@code until}, or {@code limit} dates are
  *       produced, whichever comes first.</li>
@@ -71,7 +73,7 @@ public final class GregorianRecurrence {
         // Stop at whichever comes first: the count or the hard cap.
         // GD1: count == null (single condition)
         int maximum = count == null ? limit : Math.min(count, limit);
-        // GD2: frequency, 4 outcomes. A switch expression (not a statement)
+        // GD2: frequency, 5 outcomes. A switch expression (not a statement)
         // so a new RecurrenceFrequency fails to compile until handled, and
         // the compiler's unreachable default is not a coverage branch.
         List<LocalDate> dates = switch (frequency) {
@@ -80,7 +82,40 @@ public final class GregorianRecurrence {
             case SELECTED_DAYS -> selectedDays(
                     start, interval, daysOfWeek, until, maximum);
             case MONTHLY -> monthly(start, interval, until, maximum);
+            case YEARLY -> yearly(start, interval, until, maximum);
         };
+        return List.copyOf(dates);
+    }
+
+    /**
+     * Expands years anchored to the original month/day, skipping invalid dates.
+     * Skipped years do not consume the count; dates never drift after a skip.
+     *
+     * @param start first occurrence and permanent month/day anchor
+     * @param interval positive number of Gregorian years between candidates
+     * @param until inclusive last allowed date, or null
+     * @param maximum maximum number of actual occurrences to return
+     * @return ordered valid dates, including the start
+     * @throws java.time.DateTimeException if a required year is unsupported
+     * @throws ArithmeticException if year arithmetic overflows
+     */
+    private static List<LocalDate> yearly(LocalDate start, int interval,
+            LocalDate until, int maximum) {
+        List<LocalDate> dates = new ArrayList<>();
+        // GY1: dates.size() < maximum (single condition).
+        for (long year = start.getYear(); dates.size() < maximum;
+                year = Math.addExact(year, interval)) {
+            // GY2: A = until != null, B = year > until.getYear().
+            if (until != null && year > until.getYear()) break;
+            YearMonth month = YearMonth.of(Math.toIntExact(year), start.getMonth());
+            // Validate the year independently: only a missing day may be skipped.
+            // GY3: original day is absent from this year's month (single condition).
+            if (!month.isValidDay(start.getDayOfMonth())) continue;
+            LocalDate candidate = month.atDay(start.getDayOfMonth());
+            // GY4: A = until != null, B = candidate.isAfter(until).
+            if (until != null && candidate.isAfter(until)) break;
+            dates.add(candidate);
+        }
         return List.copyOf(dates);
     }
 

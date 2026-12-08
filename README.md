@@ -313,6 +313,7 @@ them is required. A null `recurrence` gives a single occurrence.
 | `WEEKLY` | on `sourceStart`'s weekday, every `interval` weeks |
 | `SELECTED_DAYS` | on each day in `daysOfWeek` (required, and must include `sourceStart`'s weekday), every `interval` weeks; weeks run Monday to Sunday |
 | `MONTHLY` | on `sourceStart`'s day of the month, every `interval` months |
+| `YEARLY` | on the original source month/day, every `interval` source years; nonexistent dates are skipped without consuming the count |
 
 `daysOfWeek` is only allowed with `SELECTED_DAYS`. The first occurrence is
 always `sourceStart` itself.
@@ -467,7 +468,7 @@ and unchanged storage after denied requests.
 ## Saved recurrence contract
 
 Create/update event requests now accept the existing typed `RecurrenceRuleDto`:
-`frequency` (`DAILY`, `WEEKLY`, `SELECTED_DAYS`, `MONTHLY`), positive `interval`,
+`frequency` (`DAILY`, `WEEKLY`, `SELECTED_DAYS`, `MONTHLY`, `YEARLY`), positive `interval`,
 optional `daysOfWeek`, and `occurrenceCount` and/or `endDate`. End dates are
 inclusive; counts include the first occurrence. If both limits are provided, the
 earlier limit wins, matching preview. Selected days must include the start's

@@ -15,5 +15,10 @@ public enum RecurrenceFrequency {
      * On the first occurrence's day of the month, every {@code interval}
      * months. A month without that day is skipped.
      */
-    MONTHLY
+    MONTHLY,
+    /**
+     * On the original source month and day every {@code interval} source years.
+     * Years without that date are skipped and do not consume the occurrence count.
+     */
+    YEARLY
 }

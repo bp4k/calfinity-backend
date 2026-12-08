@@ -39,13 +39,14 @@ class CalDavServiceTest {
         verify(events,never()).createEvent(any(),any());
     }
 
-    @ParameterizedTest @EnumSource(value=CalendarSystem.class,names={"HIJRI","MALAYALAM"})
-    void sourceMonthlySeriesUsesExplicitConvertedDatesInsteadOfAGregorianRule(CalendarSystem system) {
+    @ParameterizedTest @org.junit.jupiter.params.provider.CsvSource({
+        "HIJRI,MONTHLY", "MALAYALAM,MONTHLY", "HIJRI,YEARLY", "MALAYALAM,YEARLY"})
+    void sourceSeriesUsesExplicitConvertedDatesInsteadOfAGregorianRule(CalendarSystem system, net.bp4k.locationlens.enums.RecurrenceFrequency frequency) {
         var store=mock(CalDavStore.class); var events=mock(EventService.class);
         var repository=mock(EventRepository.class); var permissions=mock(CalendarPermissionService.class);
         var occurrences=mock(EventOccurrenceSource.class); var entity=mock(EventEntity.class);
         var source=new SourceDateDto(system==CalendarSystem.HIJRI ? 1445 : 1202,1,1,null);
-        var rule=new RecurrenceRuleDto(net.bp4k.locationlens.enums.RecurrenceFrequency.MONTHLY,1,null,2,null);
+        var rule=new RecurrenceRuleDto(frequency,1,null,2,null);
         var original=new EventResponse("id","calendar","Series",null,null,true,null,system,source,null,rule,1);
         when(events.getEvents("user","calendar")).thenReturn(List.of(original));
         when(repository.findById("id")).thenReturn(Optional.of(entity)); when(entity.getUpdatedAt()).thenReturn(Instant.EPOCH);

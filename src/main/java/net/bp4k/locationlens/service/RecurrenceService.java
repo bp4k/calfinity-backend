@@ -36,8 +36,8 @@ import net.bp4k.locationlens.enums.RecurrenceFrequency;
  * This class deliberately depends on no repository, so a preview cannot
  * write anything.
  *
- * <p>All supported source calendars use the same rule limits. Monthly expansion
- * uses source months; fixed-day/week rules use elapsed calendar days. This class checks the request, applies
+ * <p>All supported source calendars use the same rule limits. Monthly and yearly expansion
+ * use source months and years; fixed-day/week rules use elapsed calendar days. This class checks the request, applies
  * the time zone and the event's length, and builds the responses.
  */
 @Service
@@ -226,7 +226,10 @@ public class RecurrenceService {
         // Ask for one more than allowed, so too many can be detected.
         List<LocalDate> dates;
         try {
-            dates = system != CalendarSystem.GREGORIAN && rule.frequency() == RecurrenceFrequency.MONTHLY
+            // SY1: A = system != GREGORIAN, B = frequency == YEARLY.
+            dates = system != CalendarSystem.GREGORIAN && rule.frequency() == RecurrenceFrequency.YEARLY
+                    ? sourceYears(start, system, rule.interval(), count, until)
+                    : system != CalendarSystem.GREGORIAN && rule.frequency() == RecurrenceFrequency.MONTHLY
                     ? sourceMonths(start, system, rule.interval(), count, until)
                     : GregorianRecurrence.dates(start,
                 rule.frequency(), rule.interval(), days, count, until,
@@ -243,6 +246,50 @@ public class RecurrenceService {
             throw tooMany();
         }
         return dates;
+    }
+
+    /**
+     * Expands yearly dates using the selected source calendar's original month/day.
+     * A nonexistent day is skipped; an unsupported calendar year is an error.
+     * Counts include the start and exclude skipped years. Until is inclusive;
+     * whichever termination limit is reached first wins.
+     *
+     * @param start first occurrence projected to Gregorian
+     * @param system source calendar whose years are advanced
+     * @param interval positive number of source years between candidates
+     * @param count requested actual occurrences, or null for until-only rules
+     * @param until inclusive Gregorian projection of the source end date, or null
+     * @return ordered Gregorian projections of valid source occurrences
+     * @throws DateTimeException when a required source year is unsupported
+     * @throws ArithmeticException when source year arithmetic overflows
+     */
+    private List<LocalDate> sourceYears(LocalDate start, CalendarSystem system,
+            int interval, Integer count, LocalDate until) {
+        var original = conversion.fromGregorian(new GregorianDate(start, null), system);
+        // SY2: until == null (single-condition source-limit selection).
+        var sourceUntil = until == null ? null
+                : conversion.fromGregorian(new GregorianDate(until, null), system);
+        // SY3: count == null (single-condition occurrence-limit selection).
+        int maximum = count == null ? maxOccurrences + 1 : count;
+        List<LocalDate> dates = new ArrayList<>();
+        // SY4: dates.size() < maximum (single condition).
+        for (long year = original.getYear(); dates.size() < maximum;
+                year = Math.addExact(year, interval)) {
+            // SY5: A = sourceUntil != null, B = year > sourceUntil.getYear().
+            if (sourceUntil != null && year > sourceUntil.getYear()) break;
+            int sourceYear = Math.toIntExact(year);
+            // Probe the month before testing its day: unsupported years must fail,
+            // rather than being skipped forever as though they were short years.
+            conversion.toGregorian(new SourceDate(sourceYear, original.getMonth(), 1, null), system);
+            var candidate = new SourceDate(sourceYear, original.getMonth(), original.getDay(), null);
+            // SY6: original source day is absent this year (single condition).
+            if (!conversion.validateSourceDate(candidate, system).valid()) continue;
+            LocalDate date = conversion.toGregorian(candidate, system).date();
+            // SY7: A = until != null, B = date.isAfter(until).
+            if (until != null && date.isAfter(until)) break;
+            dates.add(date);
+        }
+        return List.copyOf(dates);
     }
 
     private List<LocalDate> sourceMonths(LocalDate start, CalendarSystem system, int interval,
