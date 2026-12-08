@@ -15,11 +15,11 @@ frontend and external calendar clients.
 - [Release Notes](RELEASE_NOTES.md)
 - [Install Guide](INSTALL_GUIDE.md)
 
-The report is a work-in-progress placeholder in [docs/index.md](docs/index.md).
-Publish it from `main` / `docs` after this documentation PR is merged; see
-[report publishing](INSTALL_GUIDE.md#project-2-report-github-pages). The final report
-still needs to be completed by the team. iPhone two-way CalDAV synchronization
-has passed manual verification.
+The [Project 2 Report](https://bp4k.github.io/calfinity-backend/) documents the
+release design, six MMFs, AI workflow, test results, and team contributions.
+Its source is [docs/index.md](docs/index.md); merged documentation updates publish
+from `main` / `docs` without changing the `v2.0` release tag. See
+[report publishing](INSTALL_GUIDE.md#project-2-report-github-pages).
 
 ## Current user API
 

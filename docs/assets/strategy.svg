@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 570" role="img" aria-label="Pattern 1: Strategy for source-calendar conversion">
+<defs><marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4" orient="auto-start-reverse"><path d="M0,0 L8,4 L0,8" fill="#315779"/></marker><marker id="realization" markerWidth="12" markerHeight="12" refX="11" refY="6" orient="auto"><path d="M1,1 L11,6 L1,11 Z" fill="white" stroke="#315779"/></marker></defs>
+<rect width="1200" height="570" fill="#f8fafc"/>
+<text x="30" y="35" font-family="Arial,sans-serif" font-size="22" font-weight="bold" fill="#15334a">Pattern 1: Strategy for source-calendar conversion</text>
+<rect x="30" y="210" width="305" height="145" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="182.5" y="238" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">CalendarConversionService</text>
+<text x="182.5" y="264" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">converters: List&lt;CalendarConverter&gt;</text>
+<text x="182.5" y="286" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">getConverter(system)</text>
+<text x="182.5" y="308" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">toGregorian() / fromGregorian()</text>
+<rect x="460" y="80" width="325" height="150" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="622.5" y="108" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">«interface» CalendarConverter</text>
+<text x="622.5" y="134" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">supports(system)</text>
+<text x="622.5" y="156" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">validate(sourceDate)</text>
+<text x="622.5" y="178" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">toGregorian() / fromGregorian()</text>
+<rect x="390" y="390" width="240" height="90" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="510.0" y="418" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">GregorianConverter</text>
+<text x="510.0" y="444" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Implements CalendarConverter</text>
+<line x1="510" y1="390" x2="620" y2="230" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#realization)"/>
+<text x="565.0" y="300.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">implements</text>
+<rect x="660" y="390" width="240" height="90" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="780.0" y="418" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">HijriConverter</text>
+<text x="780.0" y="444" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Implements CalendarConverter</text>
+<line x1="780" y1="390" x2="620" y2="230" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#realization)"/>
+<text x="700.0" y="300.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">implements</text>
+<rect x="930" y="390" width="240" height="90" rx="8" fill="white" stroke="#527a99" stroke-width="2"/>
+<text x="1050.0" y="418" text-anchor="middle" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#15334a">MalayalamConverter</text>
+<text x="1050.0" y="444" text-anchor="middle" font-family="Arial,sans-serif" font-size="15" font-weight="normal" fill="#15334a">Implements CalendarConverter</text>
+<line x1="1050" y1="390" x2="620" y2="230" stroke="#315779" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#realization)"/>
+<text x="835.0" y="300.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">implements</text>
+<line x1="335" y1="245" x2="460" y2="155" stroke="#315779" stroke-width="2" marker-end="url(#arrow)"/>
+<text x="397.5" y="190.0" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" font-weight="normal" fill="#15334a">selects one</text>
+</svg>
